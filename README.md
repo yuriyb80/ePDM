@@ -1,4 +1,4 @@
-<p align="center"><img src="EasyPDM.Web/public/favicon.svg" alt="ePDM" width="96"></p>
+<p align="center"></p>
 
 # ePDM — PDM для CAD-даних
 
