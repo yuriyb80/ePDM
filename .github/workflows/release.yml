@@ -1,0 +1,136 @@
+name: Release
+
+# Реліз ePDM. Запускається тегом версії:
+#     git tag v1.0.1 && git push origin v1.0.1
+# Перед тегом допишіть у CHANGELOG.md розділ "## [1.0.1] - YYYY-MM-DD" — з нього беруться
+# нотатки релізу (їх показує сторінка «Оновлення» у вебі).
+#
+# Результат:
+#   * ghcr.io/<власник>/epdm-api:<версія> і :latest      (linux/amd64, linux/arm64)
+#   * ghcr.io/<власник>/epdm-postgres:<версія> і :latest
+#   * GitHub Release vX.Y.Z з ePDM_SolidWorks_Addin_vX.Y.Z.zip, docker-compose.yml,
+#     docker-compose.nas.yml, .env.example
+# Встановлені сервери бачать реліз у Налаштування → Оновлення (GitHub API releases/latest) і
+# оновлюються кнопкою «Оновити» (Watchtower тягне :latest).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      owner: ${{ steps.v.outputs.owner }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        name: Version from the tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1
+          fi
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section '## [$VERSION]'. Add it, commit, delete and push the tag again."; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: epdm-api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          build-args: EPDM_VERSION=${{ needs.prepare.outputs.version }}
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner }}/epdm-api:latest
+            ghcr.io/${{ needs.prepare.outputs.owner }}/epdm-api:${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: epdm-postgres
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.postgres
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner }}/epdm-postgres:latest
+            ghcr.io/${{ needs.prepare.outputs.owner }}/epdm-postgres:${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=postgres
+          cache-to: type=gha,mode=max,scope=postgres
+
+  addin:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: solidworks
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build the add-in package
+        # Скомпільовані макроси (.swp) пише лише SOLIDWORKS: якщо їх закомічено поруч із .bas
+        # (solidworks/EasyPDMUpload.swp, EasyPDMDownload.swp), вони потрапляють у пакет.
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          dotnet build Addin -c Release -p:Version="${VERSION%%-*}" -p:InformationalVersion="$VERSION"
+          OUT=out/ePDM-SolidWorks-Addon
+          mkdir -p "$OUT/templates"
+          cp Addin/bin/Release/net48/EasyPDM.SolidWorks.Addin.dll Addin/install.cmd Addin/uninstall.cmd \
+             Addin/README.md EasyPDMUpload.bas EasyPDMDownload.bas EasyPDMSheetFormat.bas \
+             UPDATE-uk.md LICENSE "$OUT/"
+          cp templates/* "$OUT/templates/"
+          for f in EasyPDMUpload.swp EasyPDMDownload.swp; do
+            if [ -f "$f" ]; then cp "$f" "$OUT/"; else echo "::warning::$f is not in the repository - the package has only the .bas source of it."; fi
+          done
+          (cd out && zip -q -r "../ePDM_SolidWorks_Addin_v${VERSION}.zip" ePDM-SolidWorks-Addon)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addin
+          path: solidworks/ePDM_SolidWorks_Addin_v*.zip
+
+  release:
+    needs: [prepare, images, addin]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: addin
+      - name: Release notes from CHANGELOG.md
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found=1; next } found && /^## \[/ { exit } found { print }' CHANGELOG.md > notes.md
+          cat notes.md
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          PRE=""
+          case "$VERSION" in *-*) PRE="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $PRE --title "ePDM $VERSION" --notes-file notes.md \
+            "ePDM_SolidWorks_Addin_v${VERSION}.zip" docker-compose.yml docker-compose.nas.yml .env.example

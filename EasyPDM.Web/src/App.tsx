@@ -1,0 +1,422 @@
+import { useEffect, useState } from "react"
+
+import { cn } from "@/lib/utils"
+import { AppSidebar } from "@/components/app-sidebar"
+import { Button } from "@/components/ui/button"
+import { Hint } from "@/components/ui/hint"
+import { Input } from "@/components/ui/input"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useAuth } from "@/features/auth/use-auth"
+import { LoginView } from "@/features/auth/login-view"
+import { NewProjectDialog } from "@/features/projects/new-project-dialog"
+import { ProjectSelect } from "@/features/projects/project-select"
+import { useProjects } from "@/features/projects/use-projects"
+import { AddNodeDialog } from "@/features/items/add-node-dialog"
+import { ItemList } from "@/features/items/item-list"
+import { DeviceLoginDialog } from "@/features/auth/device-login-dialog"
+import { PendingDrawingTicketBanner } from "@/features/items/pending-drawing-ticket-banner"
+import { PendingTicketBanner } from "@/features/items/pending-ticket-banner"
+import { TransferProgressPanel } from "@/features/transfer/transfer-progress-panel"
+import { useCadRequests } from "@/features/items/use-cad-requests"
+import { useItems } from "@/features/items/use-items"
+import { MaterialsView } from "@/features/materials/materials-view"
+import { PartNumbersView } from "@/features/part-numbers/part-numbers-view"
+import { ProcessesView } from "@/features/processes/processes-view"
+import { ManufacturersView } from "@/features/manufacturers/manufacturers-view"
+import { ClientsView } from "@/features/clients/clients-view"
+import { AppearanceSettingsView } from "@/features/settings/appearance-settings-view"
+import { AuthorSettingsView } from "@/features/settings/author-settings-view"
+import { CompanySettingsView } from "@/features/settings/company-settings-view"
+import { CatalogEditableContext } from "@/features/settings/catalog-editable-context"
+import { useCatalogReadOnly } from "@/features/settings/use-catalog-read-only"
+import { LanguageSettingsView } from "@/features/settings/language-settings-view"
+import { LogsView } from "@/features/settings/logs-view"
+import { MyProjectsView } from "@/features/settings/my-projects-view"
+import { SettingsSidebar } from "@/features/settings/settings-sidebar"
+import { NamingSettingsView } from "@/features/settings/naming-settings-view"
+import { NotificationSettingsView } from "@/features/settings/notification-settings-view"
+import { NotificationBell } from "@/features/notifications/notification-bell"
+import { StorageSettingsView } from "@/features/settings/storage-settings-view"
+import { SupportSettingsView } from "@/features/settings/support-settings-view"
+import { UpdateSettingsView } from "@/features/settings/update-settings-view"
+import { TagsSettingsView } from "@/features/settings/tags-settings-view"
+import { TagFilterSelect } from "@/features/tags/tag-filter-select"
+import { useTags } from "@/features/tags/use-tags"
+import { ProjectTreeView } from "@/features/tree/project-tree-view"
+import { UsersView } from "@/features/users/users-view"
+import { WelcomeView } from "@/features/welcome/welcome-view"
+import { LanguageSelect } from "@/i18n/language-select"
+import { useLanguage } from "@/i18n/use-language"
+import { APP_VERSION } from "@/version"
+
+type View = "welcome" | "projects" | "database" | "partNumbers" | "materials" | "processes" | "manufacturers" | "clients" | "settings"
+
+const VIEWS: View[] = ["welcome", "projects", "database", "partNumbers", "materials", "processes", "manufacturers", "clients", "settings"]
+
+// Nawigacja żyje wyłącznie w stanie Reacta -- bez tego F5 zawsze zerowałoby użytkownika
+// do ekranu powitalnego. Odczytujemy początkowy widok/projekt/sekcję ustawień z query
+// stringa (ścieżka strony się nie zmienia, więc nie trzeba nic ruszać w serwowaniu SPA),
+// a efekt niżej trzyma URL zsynchronizowany przy każdej zmianie.
+// "?item=<id>" opens that item in the whole-database view, the way a notification does -- the
+// link the CAD add-ons use for "Open in browser". Read once at start, so it survives the login
+// screen; the URL sync below then drops it from the address.
+function readUrlState() {
+  const params = new URLSearchParams(window.location.search)
+  const view = params.get("view")
+  const itemId = params.get("item")
+  return {
+    view: itemId ? ("database" as View) : VIEWS.includes(view as View) ? (view as View) : "welcome",
+    itemId,
+    projectId: params.get("projectId") ?? "",
+    settingsSection: params.get("section") ?? "users",
+  }
+}
+
+function App() {
+  const { user, loading: authLoading, refetch: refetchAuth, logout } = useAuth()
+  const { t } = useLanguage()
+
+  // Podejmuje prośby, które makro CAD zostawia na serwerze zamiast otwierać nową kartę na
+  // każdy komponent złożenia — zob. use-cad-requests.ts. Tu, a nie w PendingTicketBanner,
+  // bo ma działać niezależnie od tego, czy jakikolwiek bilet akurat czeka.
+  useCadRequests()
+  const [initialUrlState] = useState(readUrlState)
+  const [view, setView] = useState<View>(initialUrlState.view)
+  const [settingsSection, setSettingsSection] = useState(initialUrlState.settingsSection)
+  const [projectId, setProjectId] = useState(initialUrlState.projectId)
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [search, setSearch] = useState("")
+  const [treeRefreshKey, setTreeRefreshKey] = useState(0)
+  const debouncedSearch = useDebouncedValue(search, 300)
+  // Cel nawigacji z dzwonka powiadomień do konkretnego elementu w "Cała baza" — ItemList
+  // konsumuje to raz (zob. jego własny useEffect) i zgłasza zużycie przez
+  // onPendingItemSelectionConsumed, żeby nie zaznaczać tego samego elementu w kółko.
+  const [pendingItemSelection, setPendingItemSelection] = useState<string | null>(initialUrlState.itemId)
+
+  const { projects, refetch: refetchProjects } = useProjects()
+  const { tags: allTags, refetch: refetchTags } = useTags()
+  const {
+    items,
+    truncated: itemsTruncated,
+    loading,
+    error,
+    refetch: refetchItems,
+  } = useItems({ search: debouncedSearch, tags: selectedTags })
+
+  const selectedProject = projects.find((p) => p.id === projectId) ?? null
+  const isAdmin = user?.role === "admin"
+  const catalogsReadOnly = useCatalogReadOnly(isAdmin)
+
+  // useProjects/useTags/useItems montują się (i odpalają swój jedyny fetch) razem z App,
+  // czyli JESZCZE PRZED zalogowaniem — ten pierwszy fetch dostaje 401 i nigdy się sam nie
+  // powtarza. Dopiero to odświeża dane naprawdę PO udanym logowaniu (user zmienia się z
+  // null na realnego użytkownika).
+  useEffect(() => {
+    if (!user) return
+    refetchProjects()
+    refetchTags()
+    refetchItems()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
+
+  // Wejście w "Całą bazę" odświeża listę elementów. useItems wisi na poziomie App, a nie w
+  // samym widoku — przełączenie widoku go nie przemontowuje, więc bez tego lista pokazuje
+  // stan sprzed zmian zrobionych gdzie indziej (np. usunięcia elementów w drzewie projektu)
+  // dopóki ktoś nie kliknie "Odśwież". Zgłoszone z praktyki.
+  //
+  // Po wejściu w widok, nie po każdej zmianie czegokolwiek: to jedno zapytanie w momencie,
+  // w którym ktoś i tak czeka na pokazanie listy.
+  useEffect(() => {
+    if (view === "database" && user) refetchItems()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, user])
+
+  // "Użytkownicy"/"Magazyn plików" są dostępne tylko dla admina, ale każdy może wejść w
+  // Ustawienia (Wygląd/Język) — gdyby zwykły użytkownik trafił tu z domyślnym
+  // settingsSection="users", zamiast tego lądował na ekranie "Brak uprawnień".
+  //
+  // Dopiero gdy wiadomo, kto jest zalogowany: zaraz po wczytaniu strony user jest jeszcze
+  // null, więc isAdmin wychodził false także dla administratora i link prosto do
+  // ?view=settings&section=users przerzucał go na "Wygląd".
+  useEffect(() => {
+    if (!user) return
+    if (
+      !isAdmin &&
+      (settingsSection === "users" ||
+        settingsSection === "storage" ||
+        settingsSection === "logs" ||
+        settingsSection === "naming" ||
+        settingsSection === "tags" ||
+        settingsSection === "company" ||
+        settingsSection === "updates")
+    ) {
+      setSettingsSection("appearance")
+    }
+  }, [user, isAdmin, settingsSection])
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    params.set("view", view)
+    if (view === "projects" && projectId) params.set("projectId", projectId)
+    if (view === "settings") params.set("section", settingsSection)
+    const query = params.toString()
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname)
+  }, [view, projectId, settingsSection])
+
+  async function refreshAfterMutation() {
+    await refetchProjects()
+    await refetchItems()
+    setTreeRefreshKey((k) => k + 1)
+  }
+
+  function navigateToProject(id: string) {
+    setProjectId(id)
+    setView("projects")
+  }
+
+  function navigateToItem(id: string) {
+    setView("database")
+    setPendingItemSelection(id)
+  }
+
+  if (authLoading) return null
+  if (!user) return <LoginView onLoggedIn={refetchAuth} />
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <AppSidebar activeId={view} onSelect={(id) => setView(id as View)} />
+
+      {view === "settings" && (
+        <SettingsSidebar
+          activeId={settingsSection}
+          isAdmin={isAdmin}
+          myLabel={user.displayName}
+          onSelect={setSettingsSection}
+        />
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="border-b bg-background px-8 py-5">
+          <div className="mb-3.5 flex items-center justify-between">
+            <div className="flex items-baseline gap-1.5">
+              <button
+                type="button"
+                onClick={() => setView("welcome")}
+                className="text-xl font-semibold tracking-tight hover:text-primary"
+              >
+                easyPDM
+              </button>
+              <span className="text-[12.5px] text-muted-foreground/60">v{APP_VERSION}</span>
+            </div>
+            <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+              <span>
+                {user.displayName} ({t(user.role === "admin" ? "app.role.admin" : "app.role.user")})
+              </span>
+              <NotificationBell
+                onNavigateToItem={navigateToItem}
+                onNavigateToProject={navigateToProject}
+                onNavigateToSettings={() => {
+                  setView("settings")
+                  setSettingsSection("storage")
+                }}
+              />
+              <LanguageSelect className="w-32" />
+              <Button size="sm" variant="outline" onClick={logout}>
+                {t("app.logout")}
+              </Button>
+            </div>
+          </div>
+
+          <PendingTicketBanner />
+          <PendingDrawingTicketBanner />
+          <DeviceLoginDialog />
+          <TransferProgressPanel />
+
+          {view === "projects" && (
+            <div className="flex flex-wrap gap-2.5">
+              <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
+              {isAdmin && (
+                <NewProjectDialog
+                  onCreated={async (project) => {
+                    setProjectId(project.id)
+                    await refreshAfterMutation()
+                  }}
+                />
+              )}
+              {selectedProject && (
+                <AddNodeDialog
+                  trigger={<Button>{t("addNode.triggerButton")}</Button>}
+                  projectId={selectedProject.id}
+                  parentId={null}
+                  parentType={null}
+                  onCreated={refreshAfterMutation}
+                />
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  refetchProjects()
+                  setTreeRefreshKey((k) => k + 1)
+                }}
+              >
+                {t("common.refresh")}
+              </Button>
+            </div>
+          )}
+
+          {view === "database" && (
+            <div className="flex flex-wrap gap-2.5">
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("app.searchPlaceholder")}
+                className="min-w-52 flex-1"
+              />
+              <TagFilterSelect tags={allTags} value={selectedTags} onChange={setSelectedTags} />
+              <Button
+                variant="outline"
+                onClick={() => {
+                  refetchTags()
+                  refetchItems()
+                }}
+              >
+                {t("common.refresh")}
+              </Button>
+            </div>
+          )}
+        </header>
+
+        <main
+          className={cn(
+            "min-h-0 flex-1 px-8 py-6",
+            // Widoki Projektu i Całej bazy mają WŁASNY, dwukolumnowy scroll (lista/drzewo i
+            // panel elementu przewijają się niezależnie, zob. ProjectTreeView/ItemList) —
+            // reszta widoków przewija się normalnie, jako jeden, wspólny obszar.
+            view === "projects" || view === "database" ? "overflow-hidden" : "overflow-y-auto"
+          )}
+        >
+          {view === "welcome" && <WelcomeView onNavigate={setView} />}
+
+          {view === "projects" &&
+            (selectedProject ? (
+              <ProjectTreeView
+                key={`${selectedProject.id}-${treeRefreshKey}`}
+                project={selectedProject}
+                isAdmin={isAdmin}
+                allTags={allTags}
+                onTagsRefetch={refetchTags}
+                onProjectUpdated={refetchProjects}
+                onProjectDeleted={async () => {
+                  setProjectId("")
+                  await refetchProjects()
+                }}
+              />
+            ) : (
+              <Hint>{t("app.selectProjectHint")}</Hint>
+            ))}
+
+          {view === "database" && (
+            <ItemList
+              items={items}
+              truncated={itemsTruncated}
+              loading={loading}
+              error={error}
+              projects={projects}
+              search={debouncedSearch}
+              tags={selectedTags}
+              onSearchChange={setSearch}
+              onTagsChange={setSelectedTags}
+              isAdmin={isAdmin}
+              onItemsRefetch={refetchItems}
+              allTags={allTags}
+              onTagsRefetch={refetchTags}
+              onProjectsRefetch={refetchProjects}
+              onNavigateToProject={navigateToProject}
+              pendingSelectedItemId={pendingItemSelection}
+              onPendingSelectedItemIdConsumed={() => setPendingItemSelection(null)}
+            />
+          )}
+
+          {view === "partNumbers" && <PartNumbersView isAdmin={isAdmin} />}
+
+          {catalogsReadOnly &&
+            (view === "materials" || view === "processes" || view === "manufacturers" || view === "clients") && (
+              <div className="mx-auto mb-3 max-w-3xl">
+                <Hint>{t("catalog.readOnlyHint")}</Hint>
+              </div>
+            )}
+          {view === "materials" && <MaterialsView readOnly={catalogsReadOnly} />}
+          {view === "processes" && <ProcessesView readOnly={catalogsReadOnly} />}
+
+          {view === "manufacturers" && (
+            <CatalogEditableContext.Provider value={!catalogsReadOnly}>
+              <ManufacturersView />
+            </CatalogEditableContext.Provider>
+          )}
+
+          {view === "clients" && (
+            <CatalogEditableContext.Provider value={!catalogsReadOnly}>
+              <ClientsView onNavigateToProject={navigateToProject} />
+            </CatalogEditableContext.Provider>
+          )}
+
+          {view === "settings" &&
+            settingsSection === "users" &&
+            (isAdmin ? <UsersView /> : <Hint>{t("settings.noPermission")}</Hint>)}
+
+          {view === "settings" &&
+            settingsSection === "storage" &&
+            (isAdmin ? <StorageSettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
+
+          {view === "settings" &&
+            settingsSection === "logs" &&
+            (isAdmin ? <LogsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
+
+          {view === "settings" &&
+            settingsSection === "naming" &&
+            (isAdmin ? <NamingSettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
+
+          {view === "settings" &&
+            settingsSection === "updates" &&
+            (isAdmin ? <UpdateSettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
+
+          {view === "settings" &&
+            settingsSection === "company" &&
+            (isAdmin ? <CompanySettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
+
+          {view === "settings" &&
+            settingsSection === "tags" &&
+            (isAdmin ? (
+              <TagsSettingsView
+                onTagDeleted={async (name) => {
+                  setSelectedTags((current) => current.filter((tag) => tag !== name))
+                  await refetchTags()
+                  await refetchItems()
+                }}
+              />
+            ) : (
+              <Hint>{t("settings.noPermission")}</Hint>
+            ))}
+
+          {view === "settings" && settingsSection === "notifications" && (
+            <NotificationSettingsView isAdmin={isAdmin} />
+          )}
+
+          {view === "settings" && settingsSection === "appearance" && <AppearanceSettingsView />}
+
+          {view === "settings" && settingsSection === "language" && <LanguageSettingsView isAdmin={isAdmin} />}
+
+          {view === "settings" && settingsSection === "author" && <AuthorSettingsView />}
+
+          {view === "settings" && settingsSection === "support" && <SupportSettingsView />}
+
+          {view === "settings" && settingsSection === "myProjects" && (
+            <MyProjectsView displayName={user.displayName} projects={projects} />
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export default App

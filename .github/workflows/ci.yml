@@ -1,0 +1,88 @@
+name: CI
+
+# Перевірка кожного push/PR: сервер (збирання + інтеграційні тести на PostgreSQL 18),
+# веб (типи, lint, збирання), надбудова SolidWorks (збирання) і макроси (ASCII + CRLF).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: pdm_user
+          POSTGRES_PASSWORD: haslo
+          POSTGRES_DB: pdm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      EASYPDM_TEST_CONNECTION_STRING: "Host=localhost;Port=5432;Database=pdm;Username=pdm_user;Password=haslo;Search Path=pdm_test"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build EasyPDM.Api
+        run: dotnet build EasyPDM.Api
+      - name: Install PostgreSQL 18 client tools (pg_dump/pg_restore for backup tests)
+        run: |
+          KEY=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          if [ ! -s "$KEY" ]; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -sSf --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 20 \
+              -o "$KEY" https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          fi
+          . /etc/os-release
+          echo "deb [signed-by=$KEY] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Integration tests
+        run: dotnet test EasyPDM.Api.Tests --logger "console;verbosity=normal"
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: EasyPDM.Web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx oxlint src
+      - run: npm run build
+
+  solidworks:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: solidworks
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: Add-in builds
+        run: dotnet build Addin -c Release
+      - name: Macros are ASCII with CRLF line endings
+        # VBA imports a .bas as ANSI (non-ASCII becomes mojibake) and refuses LF-only lines.
+        run: |
+          fail=0
+          for f in *.bas; do
+            if LC_ALL=C grep -q '[^[:print:][:space:]]' "$f"; then echo "::error file=solidworks/$f::non-ASCII character"; fail=1; fi
+            if [ "$(tr -cd '\n' < "$f" | wc -c)" != "$(grep -c $'\r$' "$f")" ]; then echo "::error file=solidworks/$f::line without CRLF"; fail=1; fi
+          done
+          exit $fail

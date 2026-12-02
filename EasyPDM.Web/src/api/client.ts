@@ -1,0 +1,1160 @@
+import type {
+  Attachment,
+  BackupSchedule,
+  UploadRule,
+  UploadRulesInfo,
+  BomEntry,
+  Client,
+  ClientDetail,
+  ClientFileSearchResult,
+  ClientName2Detail,
+  ClientNode,
+  ClientVerification,
+  ClientVerificationSummary,
+  CurrentUser,
+  HistoryEntry,
+  Item,
+  ItemRelation,
+  ItemStatus,
+  ItemType,
+  LogContent,
+  LogFile,
+  ManagedUser,
+  Manufacturer,
+  ManufacturerDetail,
+  ItemCategory,
+  UpdateStatus,
+  Material,
+  PartNumberReservation,
+  PartNumberType,
+  NotificationEntry,
+  NotificationPreference,
+  NotificationType,
+  Process,
+  Project,
+  ProjectAttachment,
+  ProjectUserAssignment,
+  RevisionComment,
+  RevisionPhase,
+  SavedFilter,
+  StatusPrecheck,
+  StorageInfo,
+  CadRequest,
+  Tag,
+  TagUsage,
+  MacroToken,
+  DocumentLabel,
+  CompanyProfile,
+  ItemNameSuggestion,
+  ProjectLanguage,
+  TransferProgress,
+  UsedInEntry,
+  UserRole,
+} from "./types"
+import { translateServerMessageUk } from "@/i18n/server-messages-uk"
+
+// Zdarzenie globalne: dowolne wywołanie API, które dostanie 401, oznacza że sesja wygasła
+// (albo nigdy nie było zalogowania) — AuthProvider nasłuchuje na to zamiast każdy komponent
+// musiałby osobno sprawdzać ApiError.status.
+export const UNAUTHORIZED_EVENT = "pdm:unauthorized"
+
+const BASE = "/api"
+
+type ProjectWriteBody = {
+  name: string
+  description: string | null
+  clientId: number | null
+  clientName2Id: number | null
+  leadContactId: number | null
+  closed: boolean
+  startDate: string | null
+  endDate: string | null
+}
+
+type ProcessWriteBody = {
+  name: string
+  description: string | null
+  forParts: boolean
+  forAssemblies: boolean
+  // Język, w którym zapisuje się nazwa i opis; bez niego domyślny język dokumentacji.
+  languageId?: number
+}
+
+type MaterialWriteBody = {
+  name: string
+  group: string | null
+  subgroup: string | null
+}
+
+// Współdzielony przez osoby kontaktowe producenta i klienta (te same pola po obu stronach).
+type ContactWriteBody = {
+  firstName: string | null
+  lastName: string | null
+  phone: string | null
+  position: string | null
+  email: string | null
+  address: string | null
+}
+
+type ClientWriteBody = {
+  name: string
+  location: string | null
+}
+
+export class ApiError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+// ePDM-uk: сервер пише помилки англійською (їх читають і CAD-макроси); для інтерфейсу
+// українською вони перекладаються тут. Тіло може бути JSON-рядком ("...") або ProblemDetails
+// ({ detail: "..." }) — витягуємо з нього сам текст. Для інших мов поведінка без змін.
+function localizeServerError(text: string): string {
+  if (readInterfaceLanguage() !== "uk" || !text) return text
+  let message = text
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (typeof parsed === "string") message = parsed
+    else if (parsed && typeof parsed === "object" && typeof (parsed as { detail?: unknown }).detail === "string")
+      message = (parsed as { detail: string }).detail
+  } catch {
+    // звичайний текст — лишаємо як є
+  }
+  return translateServerMessageUk(message)
+}
+
+function readInterfaceLanguage(): string {
+  try {
+    return localStorage.getItem("pdm_language") ?? "uk"
+  } catch {
+    return "uk"
+  }
+}
+
+// Endpointy zwracają błędy jako zwykły tekst (Results.BadRequest("..."),
+// Results.Conflict("...")), nie jako JSON — dlatego czytamy body przez text(),
+// nie json(), zanim rzucimy błąd.
+async function handleResponse<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const text = await res.text().catch(() => "")
+    if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    // Komunikaty błędów serwera są po angielsku (zob. TECHNICAL.md), więc i zapasowy tekst dla
+    // odpowiedzi bez treści.
+    throw new ApiError(res.status, localizeServerError(text) || `Request failed (${res.status}).`)
+  }
+  if (res.status === 204) return undefined as T
+  const text = await res.text()
+  return text ? (JSON.parse(text) as T) : (undefined as T)
+}
+
+function json(body: unknown): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }
+}
+
+// Today's date as year-month-day in the user's own time zone, for the name of a downloaded
+// documentation ZIP: "5(Assembly).A 2026-11-25.zip" (sorts by date). Sent from the browser
+// because a server in Docker often runs on UTC and would name the wrong day around midnight.
+function localDateForFileName(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export const api = {
+  getProjects: () => fetch(`${BASE}/projects`).then((r) => handleResponse<Project[]>(r)),
+
+  createProject: (body: ProjectWriteBody) =>
+    fetch(`${BASE}/projects`, json(body)).then((r) => handleResponse<Project>(r)),
+
+  updateProject: (id: string, body: ProjectWriteBody) =>
+    fetch(`${BASE}/projects/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<Project>(r)),
+
+  // Rusza WYŁĄCZNIE flagę "zamknięty" — przycisk stoi w belce nad drzewem, poza formularzem
+  // właściwości, więc wysyłanie całego obiektu projektu wyścigałoby się z zapisem pola, z
+  // którego użytkownik właśnie kliknął (zob. komentarz przy endpoincie).
+  setProjectClosed: (id: string, closed: boolean) =>
+    fetch(`${BASE}/projects/${id}/closed`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ closed }),
+    }).then((r) => handleResponse<{ id: string; closed: boolean }>(r)),
+
+  // Języki projektu — osobno od pełnego formularza, z tego samego powodu co "zamknięty".
+  setProjectLanguages: (
+    id: string,
+    body: { mainLanguageId: number; multilingual: boolean; languageIds: number[] }
+  ) =>
+    fetch(`${BASE}/projects/${id}/languages`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  deleteProject: (id: string) =>
+    fetch(`${BASE}/projects/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getProjectUsers: () =>
+    fetch(`${BASE}/project-users`).then((r) => handleResponse<ProjectUserAssignment[]>(r)),
+
+  grantProjectAccess: (projectId: string, userId: string) =>
+    fetch(`${BASE}/projects/${projectId}/users/${userId}`, { method: "POST" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  revokeProjectAccess: (projectId: string, userId: string) =>
+    fetch(`${BASE}/projects/${projectId}/users/${userId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  // Kilka tagów = element musi mieć wszystkie (zob. GET /api/items).
+  getItems: (params: { search?: string; tags?: string[]; projectId?: string }) => {
+    const query = new URLSearchParams()
+    if (params.search) query.set("search", params.search)
+    for (const tag of params.tags ?? []) query.append("tag", tag)
+    if (params.projectId) query.set("projectId", params.projectId)
+    const qs = query.toString()
+    return fetch(`${BASE}/items${qs ? `?${qs}` : ""}`).then((r) => handleResponse<Item[]>(r))
+  },
+
+  // "Cała baza": pierwsze `limit` pasujących; truncated = coś zostało pominięte (serwer ustawia
+  // nagłówek X-Truncated), więc trzeba zawęzić wyszukiwanie.
+  getItemsPage: async (params: { search?: string; tags?: string[]; limit: number }) => {
+    const query = new URLSearchParams()
+    if (params.search) query.set("search", params.search)
+    for (const tag of params.tags ?? []) query.append("tag", tag)
+    query.set("limit", String(params.limit))
+    const res = await fetch(`${BASE}/items?${query.toString()}`)
+    const items = await handleResponse<Item[]>(res)
+    return { items, truncated: res.headers.get("X-Truncated") === "true" }
+  },
+
+  getItem: (id: string) => fetch(`${BASE}/items/${id}`).then((r) => handleResponse<Item>(r)),
+
+  uploadItem: (projectId: string, formData: FormData) =>
+    fetch(`${BASE}/projects/${projectId}/items`, { method: "POST", body: formData }).then((r) =>
+      handleResponse<{ id: string }>(r)
+    ),
+
+  createNode: (
+    projectId: string,
+    body: {
+      name: string
+      itemType: ItemType
+      properties?: Record<string, unknown>
+      parentId?: string | null
+      ticket?: string
+      exportStep?: boolean
+      exportPdf?: boolean
+      // ePDM-uk: фаза першої ревізії (R за замовчуванням).
+      phase?: RevisionPhase
+    }
+  ) =>
+    fetch(`${BASE}/projects/${projectId}/nodes`, json(body)).then((r) =>
+      handleResponse<{ id: string; itemNumber: number | null }>(r)
+    ),
+
+  // Sama nazwa (Node)Request co createNode, ale bez projektu w ogóle — element trafia do
+  // bazy (i, jeśli podano parentId, do BOM-u tego rodzica) z project_id = NULL, widoczny
+  // wyłącznie przez "Cała baza". Backend checkboxa "Dodaj do projektu" w AddNodeDialog.
+  createNodeWithoutProject: (body: {
+    name: string
+    itemType: ItemType
+    properties?: Record<string, unknown>
+    parentId?: string | null
+    ticket?: string
+    exportStep?: boolean
+    exportPdf?: boolean
+    phase?: RevisionPhase
+  }) =>
+    fetch(`${BASE}/nodes`, json(body)).then((r) =>
+      handleResponse<{ id: string; itemNumber: number | null }>(r)
+    ),
+
+  // Druga (obok createNode z ticket) droga dopełnienia biletu z makra CAD — wskazuje JUŻ
+  // ISTNIEJĄCY element zamiast tworzenia nowego (zob. pending-create-ticket.ts). Używane
+  // przez oba tryby biletu: "create" (dogranie pliku do istniejącego, exportStep/exportPdf
+  // mają znaczenie) i "download" (wskazanie, co pobrać — oba pomijane, nieistotne).
+  // Nic nie tworzy — tylko mówi makru, o który element chodzi.
+  attachExistingToTicket: (ticket: string, itemId: string, exportStep?: boolean, exportPdf?: boolean) =>
+    fetch(`${BASE}/create-tickets/${ticket}/attach-existing`, json({ itemId, exportStep, exportPdf })).then(
+      (r) => handleResponse<void>(r)
+    ),
+
+  // Dopełnienie biletu "wybór elementu dla rysunku SolidWorks" (zob. pending-drawing-ticket.ts)
+  // -- makro znalazło kilku kandydatów po drzewie widoków rysunku i nie potrafiło samo
+  // rozstrzygnąć, do którego podpiąć plik, więc otworzyło przeglądarkę z listą do wyboru.
+  getDeviceLogin: (code: string) =>
+    fetch(`${BASE}/auth/device/${encodeURIComponent(code)}`).then((r) =>
+      handleResponse<{ userCode: string; client: string; createdAt: string }>(r)
+    ),
+
+  approveDeviceLogin: (code: string) =>
+    fetch(`${BASE}/auth/device/${encodeURIComponent(code)}/approve`, { method: "POST" }).then((r) =>
+      handleResponse<{ client: string }>(r)
+    ),
+
+  denyDeviceLogin: (code: string) =>
+    fetch(`${BASE}/auth/device/${encodeURIComponent(code)}/deny`, { method: "POST" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  resolveDrawingTicket: (ticket: string, itemId: string, exportPdf: boolean) =>
+    fetch(`${BASE}/drawing-tickets/${ticket}/resolve`, json({ itemId, exportPdf })).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  deleteItem: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<{ deletedCount: number }>(r)
+    ),
+
+  duplicateItem: (
+    itemId: string,
+    structure?: { parentId: string | null; insertAfterOriginal: true }
+  ) =>
+    fetch(
+      `${BASE}/items/${itemId}/duplicate`,
+      json(structure ?? { parentId: null, insertAfterOriginal: false })
+    ).then((r) => handleResponse<{ id: string; itemNumber: number | null }>(r)),
+
+  setShowInTree: (itemId: string, showInTree: boolean) =>
+    fetch(`${BASE}/items/${itemId}/visibility`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ showInTree }),
+    }).then((r) => handleResponse<void>(r)),
+
+  moveItemToProject: (itemId: string, projectId: string | null) =>
+    fetch(`${BASE}/items/${itemId}/project`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId }),
+    }).then((r) => handleResponse<void>(r)),
+
+  renameItem: (itemId: string, name: string) =>
+    fetch(`${BASE}/items/${itemId}/name`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  // promoteChildren — zgoda użytkownika na pociągnięcie w górę statusu bezpośrednich
+  // komponentów Złożenia (zob. getStatusPrecheck). Domyślnie false: bez jawnej zgody serwer
+  // odmawia zamiast po cichu zmieniać cudze elementy.
+  // phase — ePDM-uk: фаза нової ревізії, лише разом із поверненням «Випущено/Скасовано -> В роботі».
+  setStatus: (itemId: string, status: ItemStatus, comment?: string, promoteChildren = false, phase?: RevisionPhase) =>
+    fetch(`${BASE}/items/${itemId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, comment: comment || null, promoteChildren, phase: phase ?? null }),
+    }).then((r) =>
+      handleResponse<{ status: ItemStatus; revisionNumber: number | null; revisionLabel: string | null }>(r)
+    ),
+
+  // ePDM-uk: фаза поточної ревізії. correction — виправлення адміністратором у будь-якому
+  // статусі (дані, що існували до фаз), з необов'язковим явним лічильником.
+  setRevisionPhase: (itemId: string, phase: RevisionPhase, correction = false, phaseSeq?: number) =>
+    fetch(`${BASE}/items/${itemId}/phase`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phase, correction, phaseSeq: phaseSeq ?? null }),
+    }).then((r) =>
+      handleResponse<{ revisionNumber: number; revisionLabel: string; revisionPhase: RevisionPhase }>(r)
+    ),
+
+  getStatusPrecheck: (itemId: string, target: "sprawdzany" | "wydany") =>
+    fetch(`${BASE}/items/${itemId}/status-precheck?target=${target}`).then((r) =>
+      handleResponse<StatusPrecheck>(r)
+    ),
+
+  getRevisionComments: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/revisions`).then((r) => handleResponse<RevisionComment[]>(r)),
+
+  getItemHistory: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/history`).then((r) => handleResponse<HistoryEntry[]>(r)),
+
+  getUsedIn: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/used-in`).then((r) => handleResponse<UsedInEntry[]>(r)),
+
+  getNotifications: () =>
+    fetch(`${BASE}/notifications`).then((r) =>
+      handleResponse<{ unreadCount: number; items: NotificationEntry[] }>(r)
+    ),
+
+  markNotificationRead: (id: string) =>
+    fetch(`${BASE}/notifications/${id}/read`, { method: "POST" }).then((r) => handleResponse<void>(r)),
+
+  markAllNotificationsRead: () =>
+    fetch(`${BASE}/notifications/read-all`, { method: "POST" }).then((r) => handleResponse<void>(r)),
+
+  deleteNotification: (id: string) =>
+    fetch(`${BASE}/notifications/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getNotificationPreferences: () =>
+    fetch(`${BASE}/notification-preferences`).then((r) => handleResponse<NotificationPreference[]>(r)),
+
+  updateNotificationPreference: (type: NotificationType, enabled: boolean) =>
+    fetch(`${BASE}/notification-preferences`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, enabled }),
+    }).then((r) => handleResponse<void>(r)),
+
+  lockItem: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/lock`, { method: "POST" }).then((r) =>
+      handleResponse<{ ownerId: string; ownerLocked: boolean }>(r)
+    ),
+
+  releaseItem: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/release`, { method: "POST" }).then((r) =>
+      handleResponse<{ ownerId: string | null; ownerLocked: boolean }>(r)
+    ),
+
+  fileDownloadUrl: (itemId: string) => `${BASE}/items/${itemId}/file`,
+
+  getTags: () => fetch(`${BASE}/tags`).then((r) => handleResponse<Tag[]>(r)),
+
+  getProjectLanguages: () =>
+    fetch(`${BASE}/project-languages`).then((r) => handleResponse<ProjectLanguage[]>(r)),
+
+  addProjectLanguage: (body: { name: string; code: string }) =>
+    fetch(`${BASE}/project-languages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<{ id: number }>(r)),
+
+  updateProjectLanguage: (id: number, body: { name: string; code: string }) =>
+    fetch(`${BASE}/project-languages/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  setDefaultProjectLanguage: (id: number) =>
+    fetch(`${BASE}/project-languages/${id}/default`, { method: "PUT" }).then((r) => handleResponse<void>(r)),
+
+  removeProjectLanguage: (id: number) =>
+    fetch(`${BASE}/project-languages/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getItemNames: (languageId: number, itemType: "part" | "assembly", search: string) =>
+    fetch(
+      `${BASE}/item-names?languageId=${languageId}&itemType=${itemType}&search=${encodeURIComponent(search)}`
+    ).then((r) => handleResponse<ItemNameSuggestion[]>(r)),
+
+  getCompany: () => fetch(`${BASE}/settings/company`).then((r) => handleResponse<CompanyProfile>(r)),
+
+  setCompanyName: (name: string) =>
+    fetch(`${BASE}/settings/company`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  uploadCompanyLogo: (file: File) => {
+    const form = new FormData()
+    form.append("file", file)
+    return fetch(`${BASE}/settings/company/logo`, { method: "PUT", body: form }).then((r) => handleResponse<void>(r))
+  },
+
+  removeCompanyLogo: () =>
+    fetch(`${BASE}/settings/company/logo`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  // Znacznik czasu w adresie omija pamięć podręczną przeglądarki po wgraniu nowego logo.
+  companyLogoUrl: (version: string | null) => `${BASE}/settings/company/logo?v=${encodeURIComponent(version ?? "")}`,
+
+  getDocumentLabels: (languageId: number) =>
+    fetch(`${BASE}/document-labels/${languageId}`).then((r) => handleResponse<DocumentLabel[]>(r)),
+
+  // Pusty tekst przywraca podpis wbudowany.
+  setDocumentLabels: (languageId: number, labels: Record<string, string>) =>
+    fetch(`${BASE}/document-labels/${languageId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ labels }),
+    }).then((r) => handleResponse<void>(r)),
+
+  getMacroTokens: () => fetch(`${BASE}/macro-tokens`).then((r) => handleResponse<MacroToken[]>(r)),
+
+  revokeMacroToken: (id: string) =>
+    fetch(`${BASE}/macro-tokens/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getTagUsage: () => fetch(`${BASE}/settings/tags`).then((r) => handleResponse<TagUsage[]>(r)),
+
+  deleteTagEverywhere: (name: string) =>
+    fetch(`${BASE}/settings/tags/${encodeURIComponent(name)}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  addTag: (itemId: string, name: string) =>
+    fetch(`${BASE}/items/${itemId}/tags`, json({ name })).then((r) => handleResponse<void>(r)),
+
+  removeTag: (itemId: string, tagName: string) =>
+    fetch(`${BASE}/items/${itemId}/tags/${encodeURIComponent(tagName)}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  updateProperties: (itemId: string, props: Record<string, unknown>) =>
+    fetch(`${BASE}/items/${itemId}/properties`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(props),
+      // Typ jest opcjonalny CELOWO: handleResponse zwraca undefined dla odpowiedzi bez treści,
+      // a ten endpoint zwracał puste 200 do wersji 0.4.1 — front musi to przeżyć, bo nowy
+      // wwwroot bywa serwowany przez jeszcze nieprzeładowany, starszy proces API.
+    }).then((r) => handleResponse<{ prefixRecalculated: boolean } | undefined>(r)),
+
+  deleteProperty: (itemId: string, key: string) =>
+    fetch(`${BASE}/items/${itemId}/properties/${encodeURIComponent(key)}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  getProjectRelations: (projectId: string) =>
+    fetch(`${BASE}/projects/${projectId}/relations`).then((r) =>
+      handleResponse<ItemRelation[]>(r)
+    ),
+
+  // W odróżnieniu od getProjectRelations (całe drzewko jednego projektu naraz) — bezpośrednie
+  // dzieci JEDNEGO elementu jako pełne obiekty Item, do widoków bez wcześniej załadowanego
+  // drzewka relacji (np. "Cała baza", gdzie zaznaczony element może być z dowolnego projektu).
+  getItemChildren: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/children`).then((r) =>
+      handleResponse<{ item: Item; quantity: number; position: number }[]>(r)
+    ),
+
+  addChild: (parentId: string, childId: string, quantity: number) =>
+    fetch(`${BASE}/items/${parentId}/children`, json({ childId, quantity })).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  removeChild: (parentId: string, childId: string) =>
+    fetch(`${BASE}/items/${parentId}/children/${childId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  setChildPosition: (parentId: string, childId: string, position: number) =>
+    fetch(`${BASE}/items/${parentId}/children/${childId}/position`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ position }),
+    }).then((r) => handleResponse<void>(r)),
+
+  reorderChildren: (parentId: string, childIds: string[]) =>
+    fetch(`${BASE}/items/${parentId}/children/reorder`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ childIds }),
+    }).then((r) => handleResponse<void>(r)),
+
+  reorderRoots: (projectId: string, itemIds: string[]) =>
+    fetch(`${BASE}/projects/${projectId}/roots/reorder`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemIds }),
+    }).then((r) => handleResponse<void>(r)),
+
+  getBom: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/bom`).then((r) => handleResponse<BomEntry[]>(r)),
+
+  bomCsvUrl: (itemId: string) => `${BASE}/items/${itemId}/bom/csv`,
+
+  bomAggregatedCsvUrl: (itemId: string) => `${BASE}/items/${itemId}/bom/aggregated-csv`,
+
+  getItemDocumentationExtensions: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/documentation/extensions`).then((r) => handleResponse<string[]>(r)),
+
+  itemDocumentationUrl: (itemId: string, extensions: string[], bom: string[] = []) =>
+    `${BASE}/items/${itemId}/documentation?${[
+      ...extensions.map((e) => `ext=${encodeURIComponent(e)}`),
+      ...bom.map((b) => `bom=${encodeURIComponent(b)}`),
+      `date=${encodeURIComponent(localDateForFileName())}`,
+    ].join("&")}`,
+
+  getProjectDocumentationExtensions: (projectId: string) =>
+    fetch(`${BASE}/projects/${projectId}/documentation/extensions`).then((r) => handleResponse<string[]>(r)),
+
+  projectDocumentationUrl: (projectId: string, extensions: string[]) =>
+    `${BASE}/projects/${projectId}/documentation?${[
+      ...extensions.map((e) => `ext=${encodeURIComponent(e)}`),
+      `date=${encodeURIComponent(localDateForFileName())}`,
+    ].join("&")}`,
+
+  getMaterials: () => fetch(`${BASE}/materials`).then((r) => handleResponse<Material[]>(r)),
+  getServerVersion: () =>
+    fetch(`${BASE}/system/version`, { cache: "no-store" }).then((r) => handleResponse<{ version: string }>(r)),
+  getUpdateStatus: (refresh = false) =>
+    fetch(`${BASE}/system/update${refresh ? "?refresh=true" : ""}`, { cache: "no-store" }).then((r) =>
+      handleResponse<UpdateStatus>(r)
+    ),
+  applyUpdate: (backup: boolean) =>
+    fetch(`${BASE}/system/update`, json({ backup })).then((r) =>
+      handleResponse<{ backupFile: string | null; from: string }>(r)
+    ),
+  getItemCategories: () => fetch(`${BASE}/item-categories`).then((r) => handleResponse<ItemCategory[]>(r)),
+
+  addMaterial: (body: MaterialWriteBody) =>
+    fetch(`${BASE}/materials`, json(body)).then((r) => handleResponse<{ id: number }>(r)),
+
+  updateMaterial: (id: number, body: MaterialWriteBody) =>
+    fetch(`${BASE}/materials/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeMaterial: (id: number) =>
+    fetch(`${BASE}/materials/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getPartNumbers: () =>
+    fetch(`${BASE}/part-numbers`).then((r) => handleResponse<PartNumberReservation[]>(r)),
+
+  // Losowy wolny numer do podglądu — niczego nie blokuje, rezerwacja może dostać inny.
+  getNextPartNumber: () =>
+    fetch(`${BASE}/part-numbers/next`).then((r) => handleResponse<{ number: string }>(r)),
+
+  getPartNumberProjects: () =>
+    fetch(`${BASE}/part-numbers/projects`).then((r) => handleResponse<string[]>(r)),
+
+  reservePartNumber: (body: {
+    type: PartNumberType
+    projectCode: string
+    name: string
+    engineer: string
+    date: string
+    note: string | null
+    number: string | null
+  }) => fetch(`${BASE}/part-numbers`, json(body)).then((r) => handleResponse<PartNumberReservation>(r)),
+
+  removePartNumber: (id: number) =>
+    fetch(`${BASE}/part-numbers/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getProcesses: () => fetch(`${BASE}/processes`).then((r) => handleResponse<Process[]>(r)),
+
+  addProcess: (body: ProcessWriteBody) =>
+    fetch(`${BASE}/processes`, json(body)).then((r) => handleResponse<{ id: number }>(r)),
+
+  updateProcess: (id: number, body: ProcessWriteBody) =>
+    fetch(`${BASE}/processes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  setProcessTexts: (id: number, texts: { languageId: number; name: string; description: string | null }[]) =>
+    fetch(`${BASE}/processes/${id}/texts`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts }),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeProcess: (id: number) =>
+    fetch(`${BASE}/processes/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getManufacturers: (search?: string) =>
+    fetch(`${BASE}/manufacturers${search ? `?search=${encodeURIComponent(search)}` : ""}`).then(
+      (r) => handleResponse<Manufacturer[]>(r)
+    ),
+
+  getManufacturer: (id: number) =>
+    fetch(`${BASE}/manufacturers/${id}`).then((r) => handleResponse<ManufacturerDetail>(r)),
+
+  createManufacturer: (name: string) =>
+    fetch(`${BASE}/manufacturers`, json({ name })).then((r) => handleResponse<{ id: number }>(r)),
+
+  updateManufacturer: (id: number, name: string) =>
+    fetch(`${BASE}/manufacturers/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeManufacturer: (id: number) =>
+    fetch(`${BASE}/manufacturers/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  addManufacturerContact: (manufacturerId: number, body: ContactWriteBody) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/contacts`, json(body)).then((r) =>
+      handleResponse<{ id: number }>(r)
+    ),
+
+  updateManufacturerContact: (manufacturerId: number, contactId: number, body: ContactWriteBody) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/contacts/${contactId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeManufacturerContact: (manufacturerId: number, contactId: number) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/contacts/${contactId}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  addManufacturerProductType: (manufacturerId: number, name: string) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/product-types`, json({ name })).then((r) =>
+      handleResponse<{ id: number }>(r)
+    ),
+
+  updateManufacturerProductType: (manufacturerId: number, typeId: number, name: string) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/product-types/${typeId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeManufacturerProductType: (manufacturerId: number, typeId: number) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/product-types/${typeId}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  addManufacturerProductSubtype: (manufacturerId: number, typeId: number, name: string) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/product-types/${typeId}/subtypes`, json({ name })).then(
+      (r) => handleResponse<{ id: number }>(r)
+    ),
+
+  updateManufacturerProductSubtype: (
+    manufacturerId: number,
+    typeId: number,
+    subtypeId: number,
+    name: string
+  ) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/product-types/${typeId}/subtypes/${subtypeId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeManufacturerProductSubtype: (manufacturerId: number, typeId: number, subtypeId: number) =>
+    fetch(`${BASE}/manufacturers/${manufacturerId}/product-types/${typeId}/subtypes/${subtypeId}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  getClients: (search?: string) =>
+    fetch(`${BASE}/clients${search ? `?search=${encodeURIComponent(search)}` : ""}`).then((r) =>
+      handleResponse<Client[]>(r)
+    ),
+
+  getClient: (id: number) => fetch(`${BASE}/clients/${id}`).then((r) => handleResponse<ClientDetail>(r)),
+
+  createClient: (body: ClientWriteBody) =>
+    fetch(`${BASE}/clients`, json(body)).then((r) => handleResponse<{ id: number }>(r)),
+
+  updateClient: (id: number, body: ClientWriteBody) =>
+    fetch(`${BASE}/clients/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeClient: (id: number) =>
+    fetch(`${BASE}/clients/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  addClientContact: (clientId: number, body: ContactWriteBody) =>
+    fetch(`${BASE}/clients/${clientId}/contacts`, json(body)).then((r) =>
+      handleResponse<{ id: number }>(r)
+    ),
+
+  updateClientContact: (clientId: number, contactId: number, body: ContactWriteBody) =>
+    fetch(`${BASE}/clients/${clientId}/contacts/${contactId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeClientContact: (clientId: number, contactId: number) =>
+    fetch(`${BASE}/clients/${clientId}/contacts/${contactId}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  addClientName2: (clientId: number, name2: string) =>
+    fetch(`${BASE}/clients/${clientId}/name2`, json({ name2 })).then((r) =>
+      handleResponse<{ id: number }>(r)
+    ),
+
+  getClientName2: (clientId: number, name2Id: number) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}`).then((r) =>
+      handleResponse<ClientName2Detail>(r)
+    ),
+
+  updateClientName2: (clientId: number, name2Id: number, body: { name2: string; location: string | null }) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeClientName2: (clientId: number, name2Id: number) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  addClientName2Contact: (clientId: number, name2Id: number, body: ContactWriteBody) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/contacts`, json(body)).then((r) =>
+      handleResponse<{ id: number }>(r)
+    ),
+
+  updateClientName2Contact: (clientId: number, name2Id: number, contactId: number, body: ContactWriteBody) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/contacts/${contactId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeClientName2Contact: (clientId: number, name2Id: number, contactId: number) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/contacts/${contactId}`, {
+      method: "DELETE",
+    }).then((r) => handleResponse<void>(r)),
+
+  getClientNodes: (clientId: number) =>
+    fetch(`${BASE}/clients/${clientId}/nodes`).then((r) => handleResponse<ClientNode[]>(r)),
+
+  createClientFolder: (clientId: number, parentId: string | null, name: string) =>
+    fetch(`${BASE}/clients/${clientId}/nodes/folder`, json({ parentId, name })).then((r) =>
+      handleResponse<ClientNode>(r)
+    ),
+
+  uploadClientFile: (clientId: number, parentId: string | null, file: File) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    if (parentId) formData.append("parentId", parentId)
+    return fetch(`${BASE}/clients/${clientId}/nodes/file`, { method: "POST", body: formData }).then(
+      (r) => handleResponse<ClientNode>(r)
+    )
+  },
+
+  renameClientNode: (clientId: number, nodeId: string, name: string) =>
+    fetch(`${BASE}/clients/${clientId}/nodes/${nodeId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeClientNode: (clientId: number, nodeId: string) =>
+    fetch(`${BASE}/clients/${clientId}/nodes/${nodeId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  clientNodeDownloadUrl: (clientId: number, nodeId: string) => `${BASE}/clients/${clientId}/nodes/${nodeId}/file`,
+
+  searchClientFiles: (clientId: number, query: string) =>
+    fetch(`${BASE}/clients/${clientId}/nodes/search?query=${encodeURIComponent(query)}`).then((r) =>
+      handleResponse<ClientFileSearchResult[]>(r)
+    ),
+
+  // Węzły WŁASNE jednej Nazwy 2 -- lustro powyższych, tylko ze ścieżką przez
+  // /name2/{name2Id}/, niewidoczne gdzie indziej (w odróżnieniu od węzłów klienta, które
+  // są odziedziczone -- tylko do odczytu -- przez każdą jego Nazwę 2).
+  getClientName2Nodes: (clientId: number, name2Id: number) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/nodes`).then((r) => handleResponse<ClientNode[]>(r)),
+
+  createClientName2Folder: (clientId: number, name2Id: number, parentId: string | null, name: string) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/nodes/folder`, json({ parentId, name })).then((r) =>
+      handleResponse<ClientNode>(r)
+    ),
+
+  uploadClientName2File: (clientId: number, name2Id: number, parentId: string | null, file: File) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    if (parentId) formData.append("parentId", parentId)
+    return fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/nodes/file`, { method: "POST", body: formData }).then(
+      (r) => handleResponse<ClientNode>(r)
+    )
+  },
+
+  renameClientName2Node: (clientId: number, name2Id: number, nodeId: string, name: string) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/nodes/${nodeId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => handleResponse<void>(r)),
+
+  removeClientName2Node: (clientId: number, name2Id: number, nodeId: string) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/nodes/${nodeId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  clientName2NodeDownloadUrl: (clientId: number, name2Id: number, nodeId: string) =>
+    `${BASE}/clients/${clientId}/name2/${name2Id}/nodes/${nodeId}/file`,
+
+  searchClientName2Files: (clientId: number, name2Id: number, query: string) =>
+    fetch(`${BASE}/clients/${clientId}/name2/${name2Id}/nodes/search?query=${encodeURIComponent(query)}`).then(
+      (r) => handleResponse<ClientFileSearchResult[]>(r)
+    ),
+
+  getSavedFilters: () =>
+    fetch(`${BASE}/saved-filters`).then((r) => handleResponse<SavedFilter[]>(r)),
+
+  saveFilter: (name: string, filters: Record<string, unknown>) =>
+    fetch(`${BASE}/saved-filters`, json({ name, filters })).then((r) =>
+      handleResponse<SavedFilter>(r)
+    ),
+
+  deleteSavedFilter: (id: string) =>
+    fetch(`${BASE}/saved-filters/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getStorageInfo: () => fetch(`${BASE}/settings/storage`).then((r) => handleResponse<StorageInfo>(r)),
+
+  moveStorage: (newPath: string, migrateExisting: boolean) =>
+    fetch(`${BASE}/settings/storage/move`, json({ newPath, migrateExisting })).then((r) =>
+      handleResponse<{ path: string; migratedFiles: number }>(r)
+    ),
+
+  clearDatabase: (scope: {
+    projects: boolean
+    materials: boolean
+    processes: boolean
+    manufacturers: boolean
+    clients: boolean
+    company: boolean
+  }) =>
+    fetch(`${BASE}/settings/storage/clear-database`, json(scope)).then((r) =>
+      handleResponse<{ deletedProjects: number; deletedFiles: number }>(r)
+    ),
+
+  backupUrl: () => `${BASE}/settings/backup`,
+
+  getUploadRules: () =>
+    fetch(`${BASE}/settings/upload-rules`).then((r) => handleResponse<UploadRulesInfo>(r)),
+
+  setUploadRules: (rules: UploadRule[]) =>
+    fetch(`${BASE}/settings/upload-rules`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rules }),
+    }).then((r) => handleResponse<{ rules: UploadRule[] }>(r)),
+
+  getBackupSchedule: () =>
+    fetch(`${BASE}/settings/backup-schedule`).then((r) => handleResponse<BackupSchedule>(r)),
+
+  updateBackupSchedule: (schedule: Omit<BackupSchedule, "lastRunAt">) =>
+    fetch(`${BASE}/settings/backup-schedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(schedule),
+    }).then((r) => handleResponse<BackupSchedule>(r)),
+
+  getItemNumberPrefixes: () =>
+    fetch(`${BASE}/settings/item-number-prefixes`).then((r) =>
+      handleResponse<{ rodzaj: string; prefix: string | null }[]>(r)
+    ),
+
+  setItemNumberPrefix: (rodzaj: string, prefix: string | null) =>
+    fetch(`${BASE}/settings/item-number-prefixes/${encodeURIComponent(rodzaj)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefix }),
+    }).then((r) => handleResponse<{ rodzaj: string; prefix: string | null }>(r)),
+
+  getCatalogPolicy: () =>
+    fetch(`${BASE}/settings/catalog-policy`).then((r) => handleResponse<{ adminOnly: boolean }>(r)),
+
+  setCatalogPolicy: (adminOnly: boolean) =>
+    fetch(`${BASE}/settings/catalog-policy`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adminOnly }),
+    }).then((r) => handleResponse<{ adminOnly: boolean }>(r)),
+
+  getReleasePolicy: () =>
+    fetch(`${BASE}/settings/release-policy`).then((r) => handleResponse<{ adminOnly: boolean }>(r)),
+
+  setReleasePolicy: (adminOnly: boolean) =>
+    fetch(`${BASE}/settings/release-policy`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adminOnly }),
+    }).then((r) => handleResponse<{ adminOnly: boolean }>(r)),
+
+  getItemNumberFormat: () =>
+    fetch(`${BASE}/settings/item-number-format`).then((r) =>
+      handleResponse<{ digits: number; withName: boolean }>(r)
+    ),
+
+  // Oba pola są opcjonalne i zapisywane niezależnie — w Ustawieniach to dwie osobne sekcje,
+  // więc zapis jednej nie może nadpisać drugiej.
+  setItemNumberFormat: (format: { digits?: number; withName?: boolean }) =>
+    fetch(`${BASE}/settings/item-number-format`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(format),
+    }).then((r) => handleResponse<{ digits: number; withName: boolean }>(r)),
+
+  getItemNumberSequence: () =>
+    fetch(`${BASE}/settings/item-number-sequence`).then((r) =>
+      handleResponse<{ nextNumber: number; maxAssignedNumber: number | null }>(r)
+    ),
+
+  resetItemNumberSequence: (nextNumber: number) =>
+    fetch(`${BASE}/settings/item-number-sequence/reset`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nextNumber }),
+    }).then((r) => handleResponse<void>(r)),
+
+  restoreBackup: (file: File, replaceFilesDespiteErrors: boolean) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    if (replaceFilesDespiteErrors) formData.append("replaceFilesDespiteErrors", "true")
+    return fetch(`${BASE}/settings/restore`, { method: "POST", body: formData }).then((r) =>
+      handleResponse<{ success: boolean; warnings: string; filesRestored: number; filesReplaced: boolean }>(r)
+    )
+  },
+
+  getAttachments: (itemId: string) =>
+    fetch(`${BASE}/items/${itemId}/attachments`).then((r) => handleResponse<Attachment[]>(r)),
+
+  uploadAttachment: (itemId: string, formData: FormData) =>
+    fetch(`${BASE}/items/${itemId}/attachments`, { method: "POST", body: formData }).then((r) =>
+      handleResponse<{ id: string; fileName: string }>(r)
+    ),
+
+  deleteAttachment: (attachmentId: string) =>
+    fetch(`${BASE}/attachments/${attachmentId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  // Weryfikacja klienta — zawsze W KONTEKŚCIE PROJEKTU (ta sama Część w innym projekcie ma
+  // własne wpisy, bo akceptuje ją inny klient), stąd projectId w każdej ścieżce.
+  getClientVerifications: (projectId: string, itemId: string) =>
+    fetch(`${BASE}/projects/${projectId}/items/${itemId}/client-verifications`).then((r) =>
+      handleResponse<ClientVerification[]>(r)
+    ),
+
+  // Ostatni wynik dla KAŻDEGO elementu projektu, który ma choć jeden wpis — jedno żądanie
+  // zasila znaczniki w całym drzewku zamiast odpytywania raz na element.
+  getProjectClientVerificationSummary: (projectId: string) =>
+    fetch(`${BASE}/projects/${projectId}/client-verifications`).then((r) =>
+      handleResponse<ClientVerificationSummary[]>(r)
+    ),
+
+  addClientVerification: (projectId: string, itemId: string, formData: FormData) =>
+    fetch(`${BASE}/projects/${projectId}/items/${itemId}/client-verifications`, {
+      method: "POST",
+      body: formData,
+    }).then((r) => handleResponse<{ id: string }>(r)),
+
+  deleteClientVerification: (verificationId: string) =>
+    fetch(`${BASE}/client-verifications/${verificationId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  clientVerificationAttachmentUrl: (attachmentId: string) =>
+    `${BASE}/client-verification-attachments/${attachmentId}/download`,
+
+  // Załączniki PROJEKTU (oferta / potwierdzenie zlecenia / pozostałe) — dokumenty całego
+  // zlecenia, niezależne od załączników pojedynczych elementów.
+  getProjectAttachments: (projectId: string) =>
+    fetch(`${BASE}/projects/${projectId}/attachments`).then((r) =>
+      handleResponse<ProjectAttachment[]>(r)
+    ),
+
+  uploadProjectAttachment: (projectId: string, formData: FormData) =>
+    fetch(`${BASE}/projects/${projectId}/attachments`, { method: "POST", body: formData }).then((r) =>
+      handleResponse<{ id: string; fileName: string }>(r)
+    ),
+
+  deleteProjectAttachment: (attachmentId: string) =>
+    fetch(`${BASE}/project-attachments/${attachmentId}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+
+  projectAttachmentDownloadUrl: (attachmentId: string) =>
+    `${BASE}/project-attachments/${attachmentId}/download`,
+
+  // `version` (Attachment.version) makes the URL change when the file does, so a preview whose
+  // file the server rewrote under the same id -- the drawing stamp -- loads the new one.
+  attachmentDownloadUrl: (attachmentId: string, version?: string | null) =>
+    `${BASE}/attachments/${attachmentId}/file${version ? `?v=${encodeURIComponent(version)}` : ""}`,
+
+  login: (username: string, password: string) =>
+    fetch(`${BASE}/auth/login`, json({ username, password })).then((r) =>
+      handleResponse<CurrentUser>(r)
+    ),
+
+  logout: () =>
+    fetch(`${BASE}/auth/logout`, { method: "POST" }).then((r) => handleResponse<void>(r)),
+
+  getMe: () => fetch(`${BASE}/auth/me`).then((r) => handleResponse<CurrentUser>(r)),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    fetch(`${BASE}/auth/password`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }).then((r) => handleResponse<void>(r)),
+
+  getUsers: () => fetch(`${BASE}/users`).then((r) => handleResponse<ManagedUser[]>(r)),
+
+  createUser: (body: {
+    username: string
+    password: string
+    displayName: string
+    firstName: string
+    lastName: string
+    email: string | null
+    role: UserRole
+  }) => fetch(`${BASE}/users`, json(body)).then((r) => handleResponse<{ id: string }>(r)),
+
+  updateUser: (
+    id: string,
+    body: {
+      displayName?: string
+      firstName?: string
+      lastName?: string
+      email?: string
+      role?: UserRole
+      password?: string
+    }
+  ) =>
+    fetch(`${BASE}/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => handleResponse<void>(r)),
+
+  deleteUser: (id: string) =>
+    fetch(`${BASE}/users/${id}`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getLogFiles: () => fetch(`${BASE}/settings/logs`).then((r) => handleResponse<LogFile[]>(r)),
+
+  getLogContent: (date: string, lines?: number) =>
+    fetch(`${BASE}/settings/logs/${date}${lines ? `?lines=${lines}` : ""}`).then((r) =>
+      handleResponse<LogContent>(r)
+    ),
+
+  logDownloadUrl: (date: string) => `${BASE}/settings/logs/${date}/download`,
+
+  getTransferProgress: () =>
+    fetch(`${BASE}/progress`).then((r) => handleResponse<{ progress: TransferProgress | null }>(r)),
+
+  cancelTransfer: () =>
+    fetch(`${BASE}/progress/cancel`, { method: "POST" }).then((r) => handleResponse<{ matched: boolean }>(r)),
+
+  dismissTransferProgress: () =>
+    fetch(`${BASE}/progress`, { method: "DELETE" }).then((r) => handleResponse<void>(r)),
+
+  getCadRequest: () =>
+    fetch(`${BASE}/cad-requests`).then((r) => handleResponse<{ request: CadRequest | null }>(r)),
+
+  takeCadRequest: (ticket: string) =>
+    fetch(`${BASE}/cad-requests/take`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket }),
+    }).then((r) => handleResponse<{ matched: boolean }>(r)),
+
+  clearCadRequest: (ticket: string) =>
+    fetch(`${BASE}/cad-requests?ticket=${encodeURIComponent(ticket)}`, { method: "DELETE" }).then((r) =>
+      handleResponse<void>(r)
+    ),
+}
