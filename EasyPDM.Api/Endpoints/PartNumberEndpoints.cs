@@ -13,7 +13,7 @@ using Npgsql;
 // rezerwacja próbuje zapisać właśnie ten. Jeśli w międzyczasie zajął go ktoś inny (przy 99 999
 // numerach rzadkość), serwer losuje nowy i ODDAJE go w odpowiedzi -- interfejs pokazuje to,
 // co faktycznie zapisano, więc użytkownik nigdy nie dostaje numeru, którego nie ma w bazie.
-static class PartNumberEndpoints
+public static class PartNumberEndpoints
 {
     public const int MinNumber = 1;
     public const int MaxNumber = 99999;
