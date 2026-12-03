@@ -161,7 +161,7 @@ static class MigrationRunner
     private static async Task<bool> TableExistsAsync(NpgsqlConnection conn, string tableName)
     {
         await using var cmd = new NpgsqlCommand(
-            "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = @name;", conn);
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = @name;", conn);
         cmd.Parameters.AddWithValue("name", tableName);
         return await cmd.ExecuteScalarAsync() is not null;
     }
