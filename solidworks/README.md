@@ -29,9 +29,7 @@ dependencies between them beyond a shared spot in the Windows registry for the l
 session):
 
 - **`EasyPDMUpload.bas`** — sends the active SolidWorks document to ePDM. The choice
-  of project/new-vs-existing/duplicate/item properties happens in the browser (the same
-  pattern as the FreeCAD add-on), with one exception — see "Differences from the FreeCAD
-  macros" below.
+  of project/new-vs-existing/duplicate/item properties happens in the browser, with one exception — see "Design notes" below.
 - **`EasyPDMDownload.bas`** — fetches a Part/Assembly from ePDM (together with all of
   the assembly's components) and opens it in SolidWorks; the choice of WHICH item also
   happens in the browser.
@@ -54,35 +52,32 @@ A few narrow, low-traffic code paths remain genuinely untested in practice (mark
 Run again on SOLIDWORKS 2024 SP5 on 2026-11-17, through the add-in: Upload, Download, the browser
 sign-in, the version stamp and the language following SOLIDWORKS.
 
-## Differences from the FreeCAD add-on
+## Design notes
 
-These are **counterparts**, not a 1:1 port — VBA has no built-in JSON and no dialog
-windows without separate binary files (SolidWorks/VBA UserForm), so several things are
-solved differently:
+VBA has no built-in JSON and no dialog windows without separate binary files
+(SolidWorks/VBA UserForm), which shapes several choices:
 
 - **JSON**: its own, minimal parser/builder inside the macro itself (duplicated in both
   files, not shared — VBA has no reliable way to import one module from another) —
   sufficient for the response shapes of this specific API, not general-purpose.
-- **No `UserForm`** — instead of FreeCAD's Qt forms, all native windows are plain
+- **No `UserForm`** — all native windows are plain
   `InputBox`/`MsgBox` (`UserForm` is a separate binary file, it can't be bundled into a
   single `.bas` imported through "File → Import File..."). The login password can't be
   masked with asterisks using a plain `InputBox`. Waiting for the browser (see below)
   shows progress in SolidWorks' status bar instead of in a window with a Cancel button —
   Escape is the only available cancel gesture.
 - **Choice of project/new-vs-existing/duplicate/item properties in the browser** — the
-  same ticket+`GET /api/auth/browser-login`+"pending request from a CAD macro" popup
-  pattern as the FreeCAD add-on, **with one deliberate exception**: if the document is
+  ticket+`GET /api/auth/browser-login`+"pending request from a CAD macro" popup
+  pattern, **with one deliberate exception**: if the document is
   ALREADY linked to a PDM item (see the point below), the macro does NOT open the browser
   at all — it asks locally (native `MsgBox`) for consent to a new revision, plus whether
   to export STEP and/or PDF (see below), exactly as before this change. SolidWorks then
-  knows the item with 100% certainty, so the browser wouldn't add anything here; FreeCAD
-  always goes to the browser (or, since a recent change, a native confirmation first when
-  a label match is found) because it has no equally reliable local mechanism.
+  knows the item with 100% certainty, so the browser wouldn't add anything here.
 - **Recognizing an "already sent" document** (`EasyPDMUpload.bas`): NOT through a
-  label/file name (SolidWorks has no equivalent of FreeCAD's free-form label) — through
+  label/file name — through
   the document's **Custom Properties** (`EPDM_ItemId`, `EPDM_ItemNumber`), saved
-  into the file itself after a successful upload. This is actually a **more durable**
-  approach than in FreeCAD — it also works in a NEW SolidWorks session, and is also used
+  into the file itself after a successful upload. This also works in a NEW SolidWorks
+  session, and is also used
   for EVERY assembly component individually (see "assembly tree detection" below), not
   just for the main document.
 - **New assembly components go through the browser too, one at a time** — each
@@ -128,7 +123,7 @@ solved differently:
    summary. If confirmed, it walks leaves first (this document last); for each
    NOT-yet-linked component it opens its own browser ticket (same New item/Duplicate/
    Attach to existing choice as the top-level document, shown in the already-open browser
-   tab — see "Differences from the FreeCAD add-on"). Newly created
+   tab — see "Design notes"). Newly created
    components get their own STEP/PDF export (per that component's own checkbox choice in
    the browser) and `EPDM_ItemId` entry, and are automatically attached under their
    parent in the BOM structure. **Already-linked components** are attached to the BOM with
@@ -150,7 +145,7 @@ solved differently:
 4. Checks the main document's **Custom Properties**:
    - **Already linked** (has a saved `EPDM_ItemId`) — asks locally for consent to
      attach the current version as a new revision, without opening the browser (see
-     "Differences from the FreeCAD add-on"), followed by two more native Yes/No prompts
+     "Design notes"), followed by two more native Yes/No prompts
      for STEP export (default Yes) and PDF export (default No).
    - **Not yet linked** — opens the system browser (already logged in, token→cookie
      bridge) to the "pending request from a CAD macro" popup, with three options to
@@ -173,7 +168,7 @@ solved differently:
      item could have it silently reset out from under them by a re-upload). Whoever is
      reviewing needs to move the item out of "Under review" in the web application first.
 5. **Saves the document under the PDM name** `number (name).REVISION.extension` (the same
-   convention as in the web application and the FreeCAD add-on) in the target folder Upload
+   convention as in the web application) in the target folder Upload
    asked for, and **copies** that file into the PDM. The file it was saved under before stays
    on disk, neither moved nor deleted. Before that save, a part or assembly gets a fresh
    **version stamp**, the custom property `EPDM_ContentVersion`, sent along with the file:
@@ -258,7 +253,7 @@ Three independent ways, from the fastest to the most detailed:
 
 ## Installation
 
-SolidWorks has no plain-text macro format (like FreeCAD's Python) — macros are VBA
+SolidWorks has no plain-text macro format — macros are VBA
 projects. `.bas` is the standard export/import format for a VBA **module** (not the
 whole macro project), so for EACH of the two files separately:
 
@@ -288,7 +283,7 @@ Without it, the four macro commands can be put on a toolbar by hand:
 ### An ePDM toolbar
 
 SolidWorks can put macro procedures on toolbar buttons, which gives the same four commands as
-the FreeCAD add-on without a compiled add-in. **Tools → Customize → Commands → Macro**, drag
+the add-in without compiling it. **Tools → Customize → Commands → Macro**, drag
 the "New Macro Button" onto a toolbar four times and point each at:
 
 | Button | Macro | Procedure (module `EasyPDMUpload` / `EasyPDMDownload`) |
@@ -406,8 +401,7 @@ Templates) and start drawings from the template; step 3 below is the same. The m
 building them yourself, e.g. after changing `build_templates.py` — and then the files in
 `templates/` have to be rebuilt and committed too, as only SolidWorks can write them.
 
-It draws the ePDM sheet format — the same frame, ISO 5457 grid references and title block
-as the FreeCAD templates — on the current sheet of a drawing and saves it as a sheet format
+It draws the ePDM sheet format — a frame, ISO 5457 grid references and a title block — on the current sheet of a drawing and saves it as a sheet format
 (`.slddrt`) and a drawing template (`.drwdot`) in `Documents\ePDM\SolidWorks`.
 
 1. File → New → Drawing at A3, A2 or A1 (landscape), on a sheet with an **empty** sheet
@@ -419,8 +413,8 @@ as the FreeCAD templates — on the current sheet of a drawing and saves it as a
 
 Title block fields are notes linked to the drawing's custom properties (`$PRP:"pdm_drawn_by"`,
 `$PRP:"pdm_label_drawn_by"`, …); scale and sheet number use SolidWorks's own sheet properties.
-The macro is generated by `tools/build_templates.py` in [pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon) (`--solidworks PATH-TO-THIS-REPOSITORY`) — edit the script,
-not the `.bas`. Each run writes a log to `%TEMP%\ePDM_sheetformat.log`, whose first line
+The macro was originally generated from the EasyPDM sheet layout; in ePDM it is maintained by
+hand in this folder — keep the title block coordinates in step with `EasyPDM.Api/DrawingStamp.cs`. Each run writes a log to `%TEMP%\ePDM_sheetformat.log`, whose first line
 names the macro revision.
 
 ### Filling it in — the Upload macro

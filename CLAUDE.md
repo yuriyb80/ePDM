@@ -84,11 +84,6 @@ workflow refuses the build:
 - `EasyPDM.Web/src/version.ts` — `APP_VERSION`
 - `packaging/windows/EasyPDM.iss` — `MyAppVersion`
 
-Three CAD integrations live in repositories of their own, with their own releases, checks and
-CLAUDE.md: the FreeCAD add-on and the drawing sheet generator in
-[pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon) (since 0.9), the
-SolidWorks add-in, macros and sheet formats in
-[yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks), and the SolidCraft
-plugin with its companion in [pawelcel/EasyPDM-SolidCraft-Addon](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon) (both moved out after 0.9.0,
-with their history). A server change they depend on is
-released here first, and their notes say which ePDM version they need.
+The SolidWorks add-in, macros and sheet formats live in `solidworks/` of this repository, with
+their own CLAUDE.md, and are released together with the server. The only other CAD integration is the
+Inventor macros in `EasyPDM.Inventor/`.

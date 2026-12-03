@@ -9,7 +9,7 @@ session) — the Inventor counterparts of `EasyPDMUpload.bas` in [solidworks/](h
 
 - **`EasyPDMUpload.bas`** — sends the active Inventor document to EasyPDM. The choice of
   project/new-vs-existing/duplicate/item properties happens in the browser (the same
-  pattern as the SolidWorks macros and the FreeCAD add-on), with one exception — see "Differences
+  pattern as the SolidWorks macros), with one exception — see "Differences
   from the SolidWorks macros" below.
 - **`EasyPDMDownload.bas`** — fetches a Part/Assembly from EasyPDM (together with all of
   the assembly's components) and opens it in Inventor; the choice of WHICH item also
@@ -31,7 +31,7 @@ A few narrow, low-traffic code paths remain genuinely untested in practice (mark
 
 **No longer developed** (from EasyPDM 0.9.1): there is no Inventor licence to test on any more.
 The macros stay as they are and are kept working against the server's API; the features the
-SolidWorks and FreeCAD add-ons gained in 0.9 (document panel, locking from the CAD program, the
+SolidWorks add-in gained in 0.9 (document panel, locking from the CAD program, the
 outdated-component check) are not coming to Inventor.
 
 ## Differences from the SolidWorks macros
@@ -113,7 +113,7 @@ applies here identically.
    - **Not yet linked** — opens the system browser (already logged in, token→cookie
      bridge) to the "pending request from a CAD macro" popup, with three options to
      choose THERE: **New item**, **Duplicate**, or **Attach to existing** — same fields
-     and item-kind logic as the SolidWorks macros and the FreeCAD add-on. The macro waits (polls every
+     and item-kind logic as the SolidWorks macros. The macro waits (polls every
      ~2s, 10-minute limit, Escape cancels, progress shown in Inventor's status bar) and
      continues automatically once the choice is confirmed in the browser.
    - **Existing item with "Released" status**: asks for consent to a new revision and an
@@ -259,7 +259,7 @@ round), marked `UNVERIFIED` inline in the source:
 ## Limitations (deliberately out of scope for this version)
 
 - **No EasyPDM drawing sheet.** The sheet with the title block filled in from EasyPDM, and the
-  "drawn by" / "approved by" stamp in the drawing PDF, exist for FreeCAD and SolidWorks only.
+  "drawn by" / "approved by" stamp in the drawing PDF, exist for SolidWorks only.
   An Inventor version is not planned for now: there is no Inventor licence to develop and
   test it on, and these macros are only released after a live test.
 

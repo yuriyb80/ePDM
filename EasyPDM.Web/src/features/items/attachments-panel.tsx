@@ -269,12 +269,6 @@ function AttachmentsPanel({
   const cadAttachments = attachments.filter((a) => a.role === "cad").sort(byNewestFirst)
   const drawingAttachments = attachments.filter((a) => a.role === "drawing").sort(byNewestFirst)
   const genericAttachments = attachments.filter((a) => !a.role)
-  // FreeCAD nigdy nie wgra osobnego załącznika "drawing" -- trzyma rysunek TechDraw
-  // WEWNĄTRZ tego samego pliku .FCStd co model (w odróżnieniu od SolidWorks, gdzie .SLDDRW
-  // to osobny plik). Pusta sekcja rysunków przy pliku .FCStd jest więc oczekiwana, nie
-  // brakiem czegoś -- stąd inny komunikat niż zwykłe "brak plików".
-  const hasFreeCadCad = cadAttachments.some((a) => a.fileName.toLowerCase().endsWith(".fcstd"))
-
   return (
     <div>
       {locked && <Hint>{lockedHint ?? t("item.attachmentsLockedHint")}</Hint>}
@@ -425,8 +419,6 @@ function AttachmentsPanel({
                 </li>
               ))}
             </ul>
-          ) : hasFreeCadCad ? (
-            <Hint>{t("item.drawingFreeCadHint")}</Hint>
           ) : (
             <Hint>{t("item.noFile")}</Hint>
           )}

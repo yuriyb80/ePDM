@@ -9,8 +9,8 @@ designing) is on the [wiki](https://github.com/yuriyb80/ePDM/blob/main/README.uk
 ## Status
 
 Projects and items are created manually through the web application (uploading a file
-straight into the API's storage) or through the FreeCAD add-on ([pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon)), SolidWorks
-([yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks)) or Autodesk Inventor (`EasyPDM.Inventor/`) macro, which call the
+straight into the API's storage) or through the SolidWorks add-in
+([`solidworks/`](https://github.com/yuriyb80/ePDM/tree/main/solidworks)) or the Autodesk Inventor (`EasyPDM.Inventor/`) macro, which call the
 same API.
 The earlier disk-scanning approach (`ePDM.Core`, `ePDM.Indexer`) has been removed
 from the repo — it was incompatible with the schema since migration `002` and was never
@@ -59,35 +59,21 @@ PostgreSQL 18.
   package) writes program logs to `logs/` (daily rotation, 30-day retention), visible
   under Settings → Logs.
 - **`EasyPDM.Web/`** — frontend: React 19 + Vite + TypeScript + Tailwind v4 + shadcn/ui
-  (components based on Base UI, "base-nova" style), i18n (pl/en/de), light/dark theme.
+  (components based on Base UI, "base-nova" style), i18n (uk/en), light/dark theme.
 - **`EasyPDM.Api.Tests/`** — integration tests (xUnit + `WebApplicationFactory`), run the
   WHOLE application against a real PostgreSQL (a separate `pdm_test` schema in the same
   database, reset before every test class). Locally: `dotnet test EasyPDM.Api.Tests`
   (the connection string defaults to a local `pdm`/`pdm_user` — overridable via the
   `EASYPDM_TEST_CONNECTION_STRING` variable, same as in CI).
-- **FreeCAD** — lives in its own repository,
-  [pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon) (since 0.9): an ePDM
-  workbench with Upload (`upload.py`: browser-picked item, upload with STEP/PDF/preview,
-  record-name renaming, drawing sheet) and Download (`download.py`: the item with its whole
-  component tree, opened), the FreeCAD macros until 0.9 — which is why parts of this document
-  still call them "the FreeCAD macro" — plus Log in (approved in the browser), Log out, locking,
-  a document panel and the outdated-component check. Its `tools/build_templates.py` is the single source of the drawing sheet and also writes
-  `EasyPDMSheetFormat.bas` in ePDM-SolidWorks-Addon. Live-tested on FreeCAD 1.1.
-- **SolidWorks** — lives in its own repository,
-  [yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks) (moved out of `EasyPDM.SolidWorks/` after 0.9.0): VBA
+- **`solidworks/`** — the SolidWorks integration, released together with the server: VBA
   macros `EasyPDMUpload.bas`/`EasyPDMDownload.bas`, live-tested on SolidWorks 2024 and 2026,
-  `EasyPDMSheetFormat.bas` for the drawing sheet, and a .NET Framework COM add-in with an
+  `EasyPDMSheetFormat.bas` for the drawing sheet (maintained by hand), and a .NET Framework COM add-in with an
   ePDM tab that runs the compiled macros and adds a document panel, locking and the
   outdated-component check of its own.
 - **`EasyPDM.Inventor/`** — the Autodesk Inventor counterpart (VBA macros
   `EasyPDMUpload.bas`/`EasyPDMDownload.bas`), ported from the SolidWorks macros; live-tested
   on Inventor. No drawing sheet. Not developed further, as there is no Inventor licence to
   test on any more; kept working against the server's API.
-- **SolidCraft** — lives in its own repository,
-  [pawelcel/EasyPDM-SolidCraft-Addon](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon) (moved out of `ePDM.SolidCraft/` and
-  `ePDM.Companion/` after 0.9.0): a plugin (Rust → WebAssembly component) whose menu entries
-  only write requests into an outbox folder, since SolidCraft plugins have no network, and the
-  companion on the CAD workstation that serves them against this server's API, like the macros.
 - **`Dockerfile`/`Dockerfile.postgres`/`docker-compose.yml`/`install-easypdm-docker.sh`**,
   **`install-easypdm-linux.sh`/`uninstall-easypdm-linux.sh`** and **`packaging/windows/`**
   (the `.exe` installer, Inno Setup) — three deployment paths without manually assembling
@@ -104,8 +90,8 @@ PostgreSQL 18.
     files when they are committed in `solidworks/`), then publishes a GitHub Release with the
     notes from `CHANGELOG.md` and `docker-compose.yml`, `docker-compose.nas.yml`, `.env.example`.
     Installed servers see it on Settings → Updates.
-  The Windows and Linux installers, the public demo and the FreeCAD/SolidCraft integrations of
-  the original EasyPDM are not released by ePDM.
+  The Windows and Linux installers and the public demo of the original EasyPDM are not
+  released by ePDM.
 
 ### Data model — items and structure
 
@@ -311,7 +297,7 @@ you can download **documentation** — a ZIP collected from all attachments with
 scope (the whole project, or a given Assembly/Part together with its subtree), with a
 choice of which file extensions to include.
 
-The FreeCAD add-on always sends the file over HTTP. A path from `GET /api/config` does not prove the client and the server share a disk: with FreeCAD on Windows and the server in Docker, `os.makedirs` happily created a local `C:\data\storage`, the copy went there, and `/register` failed; when the row already existed, a re-send reported success with nothing sent. The SolidWorks and Inventor macros still try `/register` first, but they create only the last folder level, so a storage root that does not exist on the client sends them to HTTP. The SolidWorks macro registers a same-name file again after copying it over the old one, with its version stamp (`contentVersion`, see `POST /api/items/cad-versions`), so the server records the new file; a server before 0.7 refuses that, and the copy is then left as it is.
+A path from `GET /api/config` does not prove the client and the server share a disk. The SolidWorks and Inventor macros try `/register` first, but they create only the last folder level, so a storage root that does not exist on the client sends them to HTTP. The SolidWorks macro registers a same-name file again after copying it over the old one, with its version stamp (`contentVersion`, see `POST /api/items/cad-versions`), so the server records the new file; a server before 0.7 refuses that, and the copy is then left as it is.
 
 An item's number (`item_number`) comes from a single, global PostgreSQL sequence —
 deleting an item does NOT automatically free its number (standard sequence behavior).
@@ -371,17 +357,6 @@ logged and dropped rather than sent — that is how `SW-Material@@Default@C0014.
 reached an item's material field. Inventor has no equivalent expression, so there both
 properties hold a snapshot read from `ComponentDefinition` at upload time and need a re-upload
 to refresh.
-
-FreeCAD stores neither, so its add-on computes both at upload and sends them straight to
-`PATCH /properties`, with no document property in between (`part_material_and_mass`). It looks
-only at the part's final solids — visible `Part::Feature` objects that no other `Part::Feature`
-consumes and that have a volume — so sketches, intermediate features and hidden helper bodies
-do not count. The material is sent only when all those solids share one that is not FreeCAD's
-"Default"; the mass, volume × density, only when every solid has a material with a density,
-because a partial sum would be a plausible-looking wrong number. A very small mass is written
-out in plain decimals rather than as `1.58e-05`. Assemblies are skipped, as in the other two.
-
-FreeCAD also shows names inside the file, so a renamed file alone is not enough: inserting a component lists object labels, and the assembly tree lists the labels of its links, which were copied from the object at insertion ("Body", then "Body001"). `_label_main_object` therefore gives a part's single final solid, or the outermost `App::Part` holding it, the record name without the revision, and `_label_links` gives an assembly's links the record names of their components. A linked document counts as a PDM file when its label equals its file name and carries the revision, the pair the macro itself sets, so no server lookup is needed. A label that already is the record name, or that name plus FreeCAD's numeric suffix for a second copy, is left alone. Since what reaches the PDM is the file on disk, `_save_local_as_pdm_name` saves even when the path does not change; without that a re-sent assembly went up with its old labels.
 
 Drawings are skipped entirely, material is written for Parts only (an Assembly has none of
 its own), and a mass that is empty or not a plain number is logged and skipped — it is
@@ -533,8 +508,7 @@ Taking the picture needs the document to be **active**: saving an image captures
 viewport rather than the document the call names, and while an assembly is being sent the active
 document is the assembly — so every component was handed a picture of the assembly it came from.
 SolidWorks and Inventor therefore activate the document, capture, and activate the previous one
-again; FreeCAD can take a named document's view without switching anything, so nothing moves on
-screen there.
+again.
 
 Two consequences follow from where the screenshot comes from:
 
@@ -594,36 +568,7 @@ the file, exported the STEP and redrew the graphics window for the screenshot �
 thing needed is the form. It works because Windows lets the application that *currently* holds
 focus give it away: the same rule that forced the clicks, used in the other direction. The match
 is on the start of the window title, so nothing happens when ePDM sits in a background tab,
-and a failure is swallowed, being a convenience rather than part of the upload. In FreeCAD the
-problem was the other way round: nothing had to raise the browser, because the tab comes
-forward by itself when it takes the request — it was the macro's own waiting dialog, created
-straight afterwards, that took focus back. `WA_ShowWithoutActivating` did not stop it: under
-Wayland it is the compositor, not the application, that decides whether a new window gets
-focus. The dialog is therefore gone; FreeCAD waits like the SolidWorks and Inventor macros
-always have, polling with a message in the status bar and `processEvents` keeping the UI
-alive. The `wmctrl`/`xdotool` attempt stays as a fallback for X11 only.
-
-The same rule explains why the *first* open did not raise the browser either. Under Wayland a
-launched program gets focus only if the launcher passes an xdg-activation token, and Python's
-`webbrowser.open` just runs `xdg-open` without one. FreeCAD now opens addresses through
-`QDesktopServices.openUrl` (`open_in_browser`), which since Qt 6.6 obtains the token on
-FreeCAD's behalf and passes it on — valid at that moment, because the user has just started
-the macro and FreeCAD has focus. `webbrowser.open` remains the fallback.
-
-The token only helps a browser that is being *started*. A running one receives the address
-from a short-lived helper process, and whether it then honours the token is up to the
-browser — in practice a closed browser came forward and an open one did not. So on Linux,
-after opening a tab, the macro also asks the compositor directly: `_raise_via_kwin` writes a
-small KWin script, loads it over DBus (`org.kde.KWin /Scripting`), runs and unloads it — the
-same route `kdotool` takes, and one Wayland does allow, because it is the compositor itself
-that activates the window. It tries during the first three polls, since the page needs a
-moment to load and set its title, and no more, so as not to pull focus from someone who went
-back to FreeCAD on purpose. The window is matched by the app's full `<title>` at the start of
-its caption: matching on "ePDM" alone was ruled out by a probe of a live session, where a
-Shotcut project called `ePDM2.mlt` would have been raised instead. Outside KDE it falls
-back to `wmctrl`/`xdotool` (X11), and on Windows none of this runs.
-
-The same KWin route works the other way round in the add-on's Download. Its summary opens right after the item was picked in the browser, so as a parentless window it stayed hidden behind it. `_show_on_top` first asks KWin to activate FreeCAD's window, matched by process id and, for a sandboxed FreeCAD whose pid KWin does not see, by window class, and then opens the box with the main window as its parent.
+and a failure is swallowed, being a convenience rather than part of the upload.
 
 That is also why the app itself can call the person back: when a request is taken and the tab
 does not have focus, it shows a desktop notification whose click switches to it. A click is
@@ -724,7 +669,7 @@ A cancelled run still ends with `finish`, so the panel closes and the report say
 rather than looking like a failure — entries never reached count as `pending`, not `failed`.
 Two things had to change for that to be true: the top document used to be marked done
 unconditionally after its upload function returned, even when that upload had been abandoned,
-and FreeCAD's cancel paths never called `finish` at all, so a cancelled FreeCAD run left the
+and some cancel paths never called `finish` at all, so a cancelled run left the
 panel up until it expired. A downloaded assembly is not opened after a cancel, since its links
 would point at files that never arrived.
 
@@ -820,8 +765,8 @@ that sheet size is stamped (one title block per sheet); a rotated page or one of
 is left alone. The stamped file **replaces** the original (no unstamped copy is kept) and
 `file_size` / `file_hash` follow it. It runs after the status change is committed and is best
 effort: a PDF that cannot be stamped is logged and left as it is, and the change stands. The
-CAD file itself is not changed — the FreeCAD add-on's Download still fills the sheet when the
-file is opened.
+CAD file itself is not changed — the sheet is filled when the file is opened in the CAD
+program.
 
 `users.first_name`/`last_name` (migration 066) are kept apart from `display_name` for the
 drawing title block. `POST /api/users` requires them; accounts from before 066 and the
@@ -856,9 +801,8 @@ token for the logged-in person through the same `AuthEndpoints.IssueMacroTokenAs
 `macro-login`. The program polls `POST /api/auth/device/token` and receives the token once
 (202 while pending, 403 when denied, 410 when expired or already handed out). Requests live
 in memory for ten minutes, at most 500 at once since starting one needs no login; only
-`start` and `token` are exempt from the auth middleware. Every CAD integration signs in this
-way: the FreeCAD add-on, the SolidWorks and Inventor macros (`LoginInBrowser`, which the
-SolidWorks add-in runs), and the SolidCraft companion.
+`start` and `token` are exempt from the auth middleware. The SolidWorks and Inventor macros
+sign in this way (`LoginInBrowser`, which the SolidWorks add-in runs).
 
 If the `users` table is empty when the API starts, it sets up a default
 **`admin` / `admin`** account on its own (see the console on first run) — change this
@@ -955,7 +899,7 @@ and the server's message otherwise; the CAD macros show the server's message as 
 | GET/POST/DELETE | `/api/saved-filters[/{id}]` | saved filter sets for the "Whole database" view (private per user) |
 | GET/POST/DELETE | `/api/notifications[/{id}]`, `/{id}/read`, `/read-all` | notification list / mark read (one or all) / delete — for the logged-in user |
 | GET/PATCH | `/api/notification-preferences` | per-type notification opt-out for the logged-in user |
-| GET/POST | `/api/create-tickets/{ticket}`, `/attach-existing` | CAD macro ↔ browser correlation (see the FreeCAD add-on's `docs/README.md`) |
+| GET/POST | `/api/create-tickets/{ticket}`, `/attach-existing` | CAD macro ↔ browser correlation |
 | GET/POST | `/api/drawing-tickets/{ticket}`, `/resolve` | SolidWorks macro ↔ browser correlation for "which item does this Drawing belong to" when its views reference more than one already-linked item |
 | PUT/GET/DELETE | `/api/cad-requests` | a CAD program leaves a form request for the open browser tab instead of opening a new one / the tab polls for it / handled or abandoned |
 | POST/GET | `/api/cad-requests/take` \| `/taken` | the tab claims a request / the CAD program asks whether it was claimed (flat `1`/`0`) |

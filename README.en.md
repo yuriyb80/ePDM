@@ -4,16 +4,15 @@
 
 **English** | [Українська](README.uk.md)
 
-[![Release](https://img.shields.io/github/v/release/yuriyb80/ePDM?label=release)](https://github.com/yuriyb80/ePDM/releases/latest) [![License: MIT](https://img.shields.io/github/license/yuriyb80/ePDM)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/yuriyb80/ePDM/ci.yml?branch=main&label=tests)](https://github.com/yuriyb80/ePDM/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-TECHNICAL-blue)](TECHNICAL.md) [![YouTube](https://img.shields.io/badge/YouTube-video_series-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLe2vSF7-ieUA)
+[![Release](https://img.shields.io/github/v/release/yuriyb80/ePDM?label=release)](https://github.com/yuriyb80/ePDM/releases/latest) [![License: MIT](https://img.shields.io/github/license/yuriyb80/ePDM)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/yuriyb80/ePDM/ci.yml?branch=main&label=tests)](https://github.com/yuriyb80/ePDM/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-TECHNICAL-blue)](TECHNICAL.md)
 
 **A free, self-hosted PDM for small engineering teams.** Part numbers, revisions, statuses,
 a ready-made BOM and drawing title blocks that fill themselves in — straight from
-SolidWorks, FreeCAD and SolidCraft. No more `bracket_v3_FINAL_FOR_REAL.SLDPRT` on a shared
+SolidWorks. No more `bracket_v3_FINAL_FOR_REAL.SLDPRT` on a shared
 drive and "which version is the current one?".
 
 **[⬇ Download the latest release](https://github.com/yuriyb80/ePDM/releases/latest)** ·
-**[Try the live demo](https://easypdmdemo.celmer.info/)** (log in as `admin` / `admin`, reset daily) ·
-**[Watch the videos](https://www.youtube.com/playlist?list=PLe2vSF7-ieUA)**
+**[Try the live demo](https://easypdmdemo.celmer.info/)** (log in as `admin` / `admin`, reset daily)
 
 ## Why ePDM
 
@@ -34,8 +33,6 @@ drive and "which version is the current one?".
 | CAD program | What you get |
 |---|---|
 | **SolidWorks** | Add-in with an ePDM tab and document panel, drawing sheets — [repository](https://github.com/yuriyb80/ePDM/tree/main/solidworks) · [docs](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md) |
-| **FreeCAD** | ePDM workbench with a document panel, drawing sheets — [repository](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon) · [wiki](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon/wiki) |
-| **SolidCraft** | Plugin and companion app — [repository](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon) · [wiki](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon/wiki) |
 | Autodesk Inventor | Upload and Download macros, no longer developed — [details](EasyPDM.Inventor/README.md) |
 
 Everything else — the browser app, catalogs, BOM — is the same whatever you design in.
@@ -66,8 +63,6 @@ Everyone else in the team just opens the address in a browser.
   [CAD Integrations](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md) ·
   [Settings](https://github.com/yuriyb80/ePDM/blob/main/TECHNICAL.md) ·
   [Technical Overview](https://github.com/yuriyb80/ePDM/blob/main/TECHNICAL.md)
-- ▶️ **[Video series](https://www.youtube.com/playlist?list=PLe2vSF7-ieUA)** — start with
-  [1. What a PDM is and why ePDM](https://youtu.be/OaqyJQCHkt4)
 - 🛠 **Administrators and developers** — architecture, API and server details in
   [`TECHNICAL.md`](TECHNICAL.md)
 - 📝 **What's new** — [`CHANGELOG.md`](CHANGELOG.md)

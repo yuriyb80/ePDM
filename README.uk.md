@@ -4,7 +4,7 @@
 
 [English](README.en.md) | **Українська**
 
-[![Release](https://img.shields.io/github/v/release/yuriyb80/ePDM?label=release)](https://github.com/yuriyb80/ePDM/releases/latest) [![License: MIT](https://img.shields.io/github/license/yuriyb80/ePDM)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/yuriyb80/ePDM/ci.yml?branch=main&label=tests)](https://github.com/yuriyb80/ePDM/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-TECHNICAL.uk-blue)](TECHNICAL.uk.md) [![YouTube](https://img.shields.io/badge/YouTube-video_series-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLe2vSF7-ieUA)
+[![Release](https://img.shields.io/github/v/release/yuriyb80/ePDM?label=release)](https://github.com/yuriyb80/ePDM/releases/latest) [![License: MIT](https://img.shields.io/github/license/yuriyb80/ePDM)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/yuriyb80/ePDM/ci.yml?branch=main&label=tests)](https://github.com/yuriyb80/ePDM/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-TECHNICAL.uk-blue)](TECHNICAL.uk.md)
 
 > **ePDM (українська збірка).** Базується на EasyPDM 0.9.8 ([pawelcel/EasyPDM](https://github.com/pawelcel/EasyPDM),
 > ліцензія MIT). Мови інтерфейсу — українська (за замовчуванням) і англійська; польську та
@@ -17,12 +17,11 @@
 
 **Безкоштовна PDM-система для невеликих інженерних команд, яку ви розгортаєте у себе.**
 Номери деталей, ревізії, статуси, готова специфікація (BOM) і основні написи креслень, що
-заповнюються самі, — прямо з SolidWorks, FreeCAD і SolidCraft. Більше ніяких
+заповнюються самі, — прямо з SolidWorks. Більше ніяких
 `kronshtein_v3_FINAL_TOCHNO.SLDPRT` на спільному диску й запитань «яка версія актуальна?».
 
 **[⬇ Завантажити останній реліз](https://github.com/yuriyb80/ePDM/releases/latest)** ·
-**[Спробувати демо](https://easypdmdemo.celmer.info/)** (вхід `admin` / `admin`, щоденне скидання) ·
-**[Дивитися відео](https://www.youtube.com/playlist?list=PLe2vSF7-ieUA)**
+**[Спробувати демо](https://easypdmdemo.celmer.info/)** (вхід `admin` / `admin`, щоденне скидання)
 
 ## Чому ePDM
 
@@ -45,8 +44,6 @@
 | CAD-програма | Що ви отримуєте |
 |---|---|
 | **SolidWorks** | Надбудова з вкладкою ePDM і панеллю документа, аркуші креслень — [репозиторій](https://github.com/yuriyb80/ePDM/tree/main/solidworks) · [опис](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md) |
-| **FreeCAD** | Робоче середовище ePDM з панеллю документа, аркуші креслень — [репозиторій](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon) · [wiki](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon/wiki) |
-| **SolidCraft** | Плагін і супровідний застосунок — [репозиторій](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon) · [wiki](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon/wiki) |
 | Autodesk Inventor | Макроси Upload і Download, більше не розвиваються — [подробиці](EasyPDM.Inventor/README.md) |
 
 Усе інше — браузерний застосунок, каталоги, специфікація — однакове незалежно від того, у
@@ -84,8 +81,6 @@
   [CAD Integrations](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md) ·
   [Settings](https://github.com/yuriyb80/ePDM/blob/main/TECHNICAL.uk.md) ·
   [Technical Overview](https://github.com/yuriyb80/ePDM/blob/main/TECHNICAL.uk.md)
-- ▶️ **[Серія відео](https://www.youtube.com/playlist?list=PLe2vSF7-ieUA)** — почніть із
-  [1. What a PDM is and why ePDM](https://youtu.be/OaqyJQCHkt4)
 - 🛠 **Адміністраторам і розробникам** — архітектура, API та подробиці сервера в
   [`TECHNICAL.uk.md`](TECHNICAL.uk.md)
 - 📝 **Що нового** — [`CHANGELOG.md`](CHANGELOG.md) (англійською)
