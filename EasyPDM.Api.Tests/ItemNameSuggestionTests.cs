@@ -17,7 +17,7 @@ public class ItemNameSuggestionTests
         var languages = await client.GetFromJsonAsync<JsonElement>("/api/project-languages");
         int Lang(string code) => languages.EnumerateArray().Single(l => l.GetProperty("code").GetString() == code).GetProperty("id").GetInt32();
         var en = Lang("EN");
-        var pl = Lang("PL");
+        var pl = Lang("UK"); // ePDM: замість польської — українська
         var tag = Guid.NewGuid().ToString("N")[..6];
 
         // Projekt po polsku: nazwa "Kostka" jest polska, angielskie tłumaczenie w nameTexts.

@@ -56,10 +56,12 @@ public class CadAttachmentRevisionTests
         using var client = factory.CreateClient();
         await client.LoginAsync(AdminUsername, AdminPassword);
         var itemId = await CreatePartAsync(client, await client.CreateProjectAsync($"CAD {Guid.NewGuid()}"));
+        // ePDM: назва CAD-файлу унікальна в усій базі -- власна назва на кожен тест.
+        var cadName = "Kolumna" + Guid.NewGuid().ToString("N")[..8];
 
-        await UploadAsync(client, itemId, "cad", "10(Kolumna).A.FCStd", "pierwsza");
-        await UploadAsync(client, itemId, "cad", "10(Kolumna).A.FCStd", "druga");
-        await UploadAsync(client, itemId, "cad", "10(Kolumna).A.FCStd", "trzecia");
+        await UploadAsync(client, itemId, "cad", $"10({cadName}).A.FCStd", "pierwsza");
+        await UploadAsync(client, itemId, "cad", $"10({cadName}).A.FCStd", "druga");
+        await UploadAsync(client, itemId, "cad", $"10({cadName}).A.FCStd", "trzecia");
 
         var cad = (await AttachmentsAsync(client, itemId)).Where(a => a.Role == "cad").ToList();
         Assert.Single(cad);
@@ -74,13 +76,15 @@ public class CadAttachmentRevisionTests
         using var client = factory.CreateClient();
         await client.LoginAsync(AdminUsername, AdminPassword);
         var itemId = await CreatePartAsync(client, await client.CreateProjectAsync($"CAD {Guid.NewGuid()}"));
+        // ePDM: назва CAD-файлу унікальна в усій базі -- власна назва на кожен тест.
+        var cadName = "Kolumna" + Guid.NewGuid().ToString("N")[..8];
 
-        await UploadAsync(client, itemId, "cad", "10(Kolumna).A.FCStd", "rewizja A");
-        await UploadAsync(client, itemId, "cad", "10(Kolumna).B.FCStd", "rewizja B");
+        await UploadAsync(client, itemId, "cad", $"10({cadName}).A.FCStd", "rewizja A");
+        await UploadAsync(client, itemId, "cad", $"10({cadName}).B.FCStd", "rewizja B");
 
         var cad = (await AttachmentsAsync(client, itemId)).Where(a => a.Role == "cad").ToList();
         Assert.Single(cad);
-        Assert.Equal("10(Kolumna).B.FCStd", cad[0].FileName);
+        Assert.Equal($"10({cadName}).B.FCStd", cad[0].FileName);
         Assert.Equal("rewizja B", await client.GetStringAsync($"/api/attachments/{cad[0].Id}/file"));
     }
 

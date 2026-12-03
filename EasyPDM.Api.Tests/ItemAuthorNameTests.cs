@@ -10,7 +10,7 @@ namespace EasyPDM.Api.Tests;
 public class ItemAuthorNameTests
 {
     [Fact]
-    public async Task File_revision_and_price_carry_the_authors_full_name()
+    public async Task File_and_revision_carry_the_authors_full_name()
     {
         await using var factory = new EasyPDMWebApplicationFactory();
         using var admin = factory.CreateClient();
@@ -38,12 +38,6 @@ public class ItemAuthorNameTests
         }
         var attachments = await client.GetFromJsonAsync<JsonElement>($"/api/items/{itemId}/attachments");
         Assert.Equal("Anna Nowak", attachments.EnumerateArray().Single().GetProperty("uploadedBy").GetString());
-
-        // The name comes from the session; one sent in the request is ignored.
-        (await client.PatchAsJsonAsync($"/api/items/{itemId}/properties",
-            new { price = 12.5, priceDate = "2026-11-12", priceBy = "Someone Else" })).EnsureSuccessStatusCode();
-        var item = await client.GetFromJsonAsync<JsonElement>($"/api/items/{itemId}");
-        Assert.Equal("Anna Nowak", item.GetProperty("properties").GetProperty("priceBy").GetString());
 
         foreach (var status in new[] { "sprawdzany", "wydany" })
             (await client.PatchAsJsonAsync($"/api/items/{itemId}/status", new { status })).EnsureSuccessStatusCode();

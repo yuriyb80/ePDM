@@ -71,11 +71,10 @@ public class ItemChangeHistoryTests
         Assert.Contains(mass, e => Str(e, "type") == "property_removed" && Str(e, "oldValue") == "1.5" && Str(e, "newValue") is null);
         Assert.All(entries, e => Assert.Equal($"Jan Testowy {username}", Str(e, "userDisplayName")));
 
-        // The price is recorded; priceBy, the signature the server stamps beside it, is not.
+        // ePDM: функцію «Ціна» вилучено -- ціна не записується, тож і в історії її немає.
         (await client.PatchAsJsonAsync($"/api/items/{itemId}/properties", new { price = 12.5 })).EnsureSuccessStatusCode();
         var priced = await HistoryAsync(client, itemId, "property_set");
-        Assert.Contains(priced, e => Str(e, "key") == "price" && Str(e, "newValue") == "12.5");
-        Assert.DoesNotContain(priced, e => Str(e, "key") == "priceBy");
+        Assert.DoesNotContain(priced, e => Str(e, "key") is "price" or "priceBy");
     }
 
     [Fact]

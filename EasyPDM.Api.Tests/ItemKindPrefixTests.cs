@@ -45,6 +45,10 @@ public class ItemKindPrefixTests
 
     private static async Task AttachFileAsync(HttpClient client, Guid itemId, string? role, string fileName)
     {
+        // ePDM: назва CAD-файлу/креслення унікальна в усій базі (спільній для всіх тестів),
+        // тож кожен тест додає до неї власний суфікс.
+        if (role is "cad" or "drawing")
+            fileName = $"{Path.GetFileNameWithoutExtension(fileName)}-{itemId:N}{Path.GetExtension(fileName)}";
         using var form = new MultipartFormDataContent
         {
             { new ByteArrayContent(Encoding.UTF8.GetBytes("zawartosc")), "file", fileName },

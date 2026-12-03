@@ -145,7 +145,7 @@ public class TitleBlockTests
         var tb = await TitleBlockAsync(admin, frame);
         Assert.Equal("№", tb.GetProperty("labels").GetProperty("bomNo").GetString());
         Assert.Equal("Кільк.", tb.GetProperty("labels").GetProperty("bomQuantity").GetString());
-        Assert.Equal("Numer rysunku", tb.GetProperty("labels").GetProperty("bomDrawingNumber").GetString());
+        Assert.Equal("Номер креслення", tb.GetProperty("labels").GetProperty("bomDrawingNumber").GetString());
         var rows = tb.GetProperty("bom").EnumerateArray().ToList();
         Assert.Equal(new[] { "Noga", "Belka" }, rows.Select(r => r.GetProperty("name").GetString()));
         Assert.Equal(new[] { 1, 2 }, rows.Select(r => r.GetProperty("position").GetInt32()));
@@ -161,7 +161,7 @@ public class TitleBlockTests
         Assert.Equal("R0123", rows[1].GetProperty("orderNumber").GetString());
         Assert.Equal("R0124", rows[1].GetProperty("orderNumber2").GetString());
         Assert.Equal(JsonValueKind.Null, rows[0].GetProperty("manufacturer").ValueKind);
-        Assert.Equal("Producent / Norma", tb.GetProperty("labels").GetProperty("bomManufacturer").GetString());
+        Assert.Equal("Виробник / Стандарт", tb.GetProperty("labels").GetProperty("bomManufacturer").GetString());
 
         // Reordered in the structure: the numbers follow.
         (await admin.PatchAsJsonAsync($"/api/items/{frame}/children/reorder", new { childIds = new[] { rail, leg } })).EnsureSuccessStatusCode();
