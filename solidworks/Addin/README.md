@@ -3,7 +3,7 @@
 An **ePDM** tab in the CommandManager (parts, assemblies, drawings), a **Tools → ePDM**
 menu and the **ePDM document panel** in the Task Pane.
 
-**Step by step, with screenshots of where everything is: [the wiki](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/wiki).**
+**Step by step, with screenshots of where everything is: [the wiki](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md).**
 
 ![The ePDM tab](../docs/images/ribbon.png)
 

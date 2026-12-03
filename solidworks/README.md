@@ -6,9 +6,9 @@
 
 [<img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="136">](https://buymeacoffee.com/easypdm)
 
-[![Release](https://img.shields.io/github/v/release/pawelcel/EasyPDM-SolidWorks-Addon?label=release)](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/releases/latest) [![License: MIT](https://img.shields.io/github/license/pawelcel/EasyPDM-SolidWorks-Addon)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/pawelcel/EasyPDM-SolidWorks-Addon/check.yml?branch=main&label=tests)](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/actions/workflows/check.yml) [![Wiki](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/wiki)
+[![Release](https://img.shields.io/github/v/release/yuriyb80/ePDM?label=release)](https://github.com/yuriyb80/ePDM/releases/latest) [![License: MIT](https://img.shields.io/github/license/yuriyb80/ePDM)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/yuriyb80/ePDM/ci.yml?branch=main&label=tests)](https://github.com/yuriyb80/ePDM/actions/workflows/ci.yml) [![Wiki](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md)
 
-The SolidWorks side of [ePDM](https://github.com/pawelcel/EasyPDM), a small, self-hosted PDM:
+The SolidWorks side of [ePDM](https://github.com/yuriyb80/ePDM), a small, self-hosted PDM:
 an add-in with an ePDM tab in the CommandManager ([`Addin/`](Addin/README.md)), the Upload and
 Download macros it runs, and the ePDM drawing sheet. Until 0.9 they lived in the ePDM
 repository, in `EasyPDM.SolidWorks/`; their history came along.
@@ -17,10 +17,10 @@ repository, in `EasyPDM.SolidWorks/`; their history came along.
 
 ![A part with the ePDM document panel in the Task Pane](docs/images/panel-part.png)
 
-**Installing the add-in:** download the latest [release](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/releases)
+**Installing the add-in:** download the latest [release](https://github.com/yuriyb80/ePDM/releases)
 (one zip with the add-in and both compiled `.swp` macros), unpack it into a folder that stays, run `install.cmd` as
 administrator and start SOLIDWORKS — details in [`Addin/README.md`](Addin/README.md).
-**Step by step, with screenshots of where everything is: [the wiki](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/wiki).**
+**Step by step, with screenshots of where everything is: [the wiki](https://github.com/yuriyb80/ePDM/blob/main/solidworks/README.md).**
 
 ## The macros
 
@@ -282,7 +282,7 @@ entered once at login — shared by both macros.
 
 [`Addin/`](Addin/README.md) is a SOLIDWORKS add-in with an ePDM tab (Upload, Download, Lock,
 Log in/out, Panel) that runs these macros, and a document panel with the outdated-component
-check of its own; it comes with every [release](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon/releases).
+check of its own; it comes with every [release](https://github.com/yuriyb80/ePDM/releases).
 Without it, the four macro commands can be put on a toolbar by hand:
 
 ### An ePDM toolbar

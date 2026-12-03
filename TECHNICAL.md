@@ -4,13 +4,13 @@
 
 This document is for the administrator who installs/maintains ePDM, and for
 developers. A description of the tool itself (what it's for and how to use it while
-designing) is on the [wiki](https://github.com/pawelcel/EasyPDM/wiki).
+designing) is on the [wiki](https://github.com/yuriyb80/ePDM/blob/main/README.uk.md).
 
 ## Status
 
 Projects and items are created manually through the web application (uploading a file
 straight into the API's storage) or through the FreeCAD add-on ([pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon)), SolidWorks
-([pawelcel/EasyPDM-SolidWorks-Addon](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon)) or Autodesk Inventor (`EasyPDM.Inventor/`) macro, which call the
+([yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks)) or Autodesk Inventor (`EasyPDM.Inventor/`) macro, which call the
 same API.
 The earlier disk-scanning approach (`ePDM.Core`, `ePDM.Indexer`) has been removed
 from the repo — it was incompatible with the schema since migration `002` and was never
@@ -74,7 +74,7 @@ PostgreSQL 18.
   a document panel and the outdated-component check. Its `tools/build_templates.py` is the single source of the drawing sheet and also writes
   `EasyPDMSheetFormat.bas` in ePDM-SolidWorks-Addon. Live-tested on FreeCAD 1.1.
 - **SolidWorks** — lives in its own repository,
-  [pawelcel/EasyPDM-SolidWorks-Addon](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon) (moved out of `EasyPDM.SolidWorks/` after 0.9.0): VBA
+  [yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks) (moved out of `EasyPDM.SolidWorks/` after 0.9.0): VBA
   macros `EasyPDMUpload.bas`/`EasyPDMDownload.bas`, live-tested on SolidWorks 2024 and 2026,
   `EasyPDMSheetFormat.bas` for the drawing sheet, and a .NET Framework COM add-in with an
   ePDM tab that runs the compiled macros and adds a document panel, locking and the
@@ -92,46 +92,20 @@ PostgreSQL 18.
   **`install-easypdm-linux.sh`/`uninstall-easypdm-linux.sh`** and **`packaging/windows/`**
   (the `.exe` installer, Inno Setup) — three deployment paths without manually assembling
   the backend/frontend/database separately, see "How to run" below.
-- **`.github/workflows/`** — eight CI workflows, all also runnable manually
-  (`workflow_dispatch`) or via `gh workflow run <file>`:
-  - `build.yml` — on every push/PR: backend build + integration tests
-    (`EasyPDM.Api.Tests`, against a `postgres` service in CI) and frontend
-    types/lint/build.
-  - `build-windows-installer.yml` — builds `EasyPDM_Windows_v<version>.exe` (see above) and
-    additionally **actually installs it** on a Windows runner (PostgreSQL via
-    Chocolatey, `/VERYSILENT`), checking twice (fresh install + a simulated update)
-    that the service starts and the server responds — the only way to check this
-    without owning a physical/virtual Windows machine. Also declared as a reusable
-    `workflow_call` (see `create-release-draft.yml` below).
-  - `build-linux-package.yml` — builds `EasyPDM-Linux-x64_v<version>.tar.gz` (self-contained
-    backend + built frontend + install/uninstall scripts + `db/schema.sql`) and actually
-    installs it on a clean Ubuntu runner to verify the service starts. Also declared as a
-    reusable `workflow_call`.
-  - `test-linux-installer.yml` — actually runs `install-easypdm-linux.sh` on a clean
-    Ubuntu (fresh install, "update", `uninstall-easypdm-linux.sh`), which the local
-    development environment (no `sudo` password in this session) didn't allow doing.
-  - `publish-docker-image.yml` — builds and publishes the `api` and `postgres` images
-    (the latter with `db/schema.sql` baked in) to the GitHub Container Registry
-    (`ghcr.io/pawelcel/easypdm-api`, `ghcr.io/pawelcel/easypdm-postgres`), tagged `:edge`
-    (+ the commit SHA), on every push touching server code — for checking the latest
-    state of `main` before cutting a release, see "Docker" below.
-  - `publish-docker-release.yml` — same two images, but only on pushing a version tag
-    (`v*`); this is the only workflow that updates `:latest` (what `docker-compose.yml`
-    actually pulls), plus a matching `:vX.Y.Z` tag. See "Docker" below.
-  - `create-release-draft.yml` — also on pushing a version tag (`v*`), independently of
-    `publish-docker-release.yml`: first checks that `MyAppVersion` (`EasyPDM.iss`) and
-    `APP_VERSION` (`version.ts`) actually match the tag (fails fast otherwise), then calls
-    `build-windows-installer.yml`/`build-linux-package.yml` as reusable workflows and
-    creates a **draft** GitHub Release with both installers and the Inventor macros attached
-    (the FreeCAD, SolidWorks and SolidCraft integrations are released from their own
-    repositories) and release notes
-    extracted from the matching `## [X.Y]` section of `CHANGELOG.md`. Deliberately never
-    publishes it automatically — someone still has to review the draft and click
-    "Publish release".
-  - `reset-demo-db.yml` — daily at 02:00 UTC (or by hand): empties the public demo's
-    database (Neon) and restarts the demo app (Render deploy hook), so it rebuilds the
-    `admin`/`admin` account and the sample project as on a first start. Needs the repository
-    secrets `RESET_PSQL_URL` and `RENDER_DEPLOY_HOOK_URL`.
+- **`.github/workflows/`** — two GitHub Actions workflows (github.com/yuriyb80/ePDM/actions):
+  - `ci.yml` — on every push to `main` and on pull requests: builds the server and runs all
+    integration tests against PostgreSQL 18 (schema `pdm_test`), type-checks, lints and builds
+    the web interface, builds the SolidWorks add-in and checks that the `.bas` macros are ASCII
+    with CRLF line endings.
+  - `release.yml` — on pushing a version tag `vX.Y.Z`: checks that `CHANGELOG.md` has a
+    `## [X.Y.Z]` section, builds `ghcr.io/yuriyb80/epdm-api` and `ghcr.io/yuriyb80/epdm-postgres`
+    (linux/amd64 and linux/arm64, tags `:X.Y.Z` and `:latest`, the version baked in as
+    `EPDM_VERSION`) and the add-in package `ePDM_SolidWorks_Addin_vX.Y.Z.zip` (with the `.swp`
+    files when they are committed in `solidworks/`), then publishes a GitHub Release with the
+    notes from `CHANGELOG.md` and `docker-compose.yml`, `docker-compose.nas.yml`, `.env.example`.
+    Installed servers see it on Settings → Updates.
+  The Windows and Linux installers, the public demo and the FreeCAD/SolidCraft integrations of
+  the original EasyPDM are not released by ePDM.
 
 ### Data model — items and structure
 
@@ -1098,50 +1072,35 @@ with `schema.sql` only runs on the FIRST, completely empty start of the `pgdata`
 
 #### Deployment WITHOUT cloning the repo (image only)
 
-Two workflows publish ready-made images to the GitHub Container Registry —
-`ghcr.io/pawelcel/easypdm-api` and `ghcr.io/pawelcel/easypdm-postgres` (the latter is a
-plain `postgres:18` with `db/schema.sql` baked in — without it a fresh database would
-stay empty, since `MigrationRunner.cs` deliberately does not create the base schema
-itself):
+`release.yml` publishes `ghcr.io/yuriyb80/epdm-api` and `ghcr.io/yuriyb80/epdm-postgres` (the
+latter is plain `postgres:18` with `db/schema.sql` built in; without it a new database would stay
+empty, since `MigrationRunner.cs` deliberately does not create the base schema) to the GitHub
+Container Registry on every version tag, tagged `:X.Y.Z` and `:latest`. `docker-compose.yml`
+pulls `:latest`, i.e. always a deliberately released version, never an arbitrary commit on
+`main`. To cut a release, add a `## [X.Y.Z]` section to `CHANGELOG.md`, then:
+```bash
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
 
-- `publish-docker-image.yml` — on every push to `main` touching server code, tags both
-  images `:edge` (+ the commit SHA). This is for checking the latest state of `main`
-  before cutting a release (`docker pull ghcr.io/pawelcel/easypdm-api:edge`) — it never
-  touches `:latest`. To actually run the `:edge` images with `docker-compose.yml`
-  (which otherwise pulls `:latest`), layer `docker-compose.edge.yml` on top:
-  `docker compose -f docker-compose.yml -f docker-compose.edge.yml pull && docker
-  compose -f docker-compose.yml -f docker-compose.edge.yml up -d`.
-- `publish-docker-release.yml` — only on pushing a version tag (`v0.1.2`, matching
-  `EasyPDM.Web/src/version.ts` and `packaging/windows/EasyPDM.iss`'s `MyAppVersion`),
-  tags both images `:latest` AND `:v0.1.2`. This is the ONLY workflow that moves
-  `:latest` — so `docker-compose.yml` (which pulls `:latest`) always gets a deliberately
-  released version, never an arbitrary commit on `main`. To cut a release:
-  ```bash
-  git tag v0.1.2
-  git push origin v0.1.2
-  ```
-
-So deployment alone does NOT require cloning the whole repo (with all the CAD
-macros/installers/tests the server doesn't need at all). Just two files are enough:
+Deploying does NOT need a clone of the repository — two files from the latest release
+(https://github.com/yuriyb80/ePDM/releases/latest; `.env.example` is called
+`default.env.example` there) are enough:
 
 ```bash
-mkdir easypdm-deploy && cd easypdm-deploy
-curl -O https://raw.githubusercontent.com/pawelcel/EasyPDM/main/docker-compose.yml
-curl -O https://raw.githubusercontent.com/pawelcel/EasyPDM/main/.env.example
-cp .env.example .env      # set a real PDM_DB_PASSWORD
+mkdir epdm && cd epdm
+curl -LO https://github.com/yuriyb80/ePDM/releases/latest/download/docker-compose.yml
+curl -L -o .env https://github.com/yuriyb80/ePDM/releases/latest/download/default.env.example
+# set PDM_DB_PASSWORD and EPDM_UPDATE_TOKEN in .env
 docker compose pull
 docker compose up -d
 ```
 
-> The repository and both images are public, so neither `curl` nor `docker compose pull` needs
-> a login. (A newly published GHCR package starts out private whatever the repository's
-> visibility; both were switched to public once, under the repository's **Packages** →
-> package → **Package settings** → **Change visibility**. A new package would need the same.)
+> The repository and both images are public, so neither `curl` nor `docker compose pull`
+> needs a login.
 
-**Update** this way: `docker compose pull && docker compose up -d` — no `git pull`
-(there's nothing to pull, you don't have the repo here), it simply fetches whatever
-`:latest` currently points to — i.e. the newest tagged release, not necessarily the
-newest commit on `main`.
+**Update** this way: the "Update" button on **Settings → Updates** (backup + the Watchtower
+service from `docker-compose.yml`), or by hand `docker compose pull && docker compose up -d`.
 
 ### Linux — native installation as a systemd service (no Docker)
 

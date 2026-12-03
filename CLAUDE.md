@@ -88,7 +88,7 @@ Three CAD integrations live in repositories of their own, with their own release
 CLAUDE.md: the FreeCAD add-on and the drawing sheet generator in
 [pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon) (since 0.9), the
 SolidWorks add-in, macros and sheet formats in
-[pawelcel/EasyPDM-SolidWorks-Addon](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon), and the SolidCraft
+[yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks), and the SolidCraft
 plugin with its companion in [pawelcel/EasyPDM-SolidCraft-Addon](https://github.com/pawelcel/EasyPDM-SolidCraft-Addon) (both moved out after 0.9.0,
 with their history). A server change they depend on is
 released here first, and their notes say which ePDM version they need.

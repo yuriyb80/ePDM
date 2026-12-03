@@ -1,7 +1,7 @@
 # Working on ePDM for SolidWorks
 
 Conventions that are easy to miss. The ePDM server, web app and the Inventor macros live in
-[pawelcel/EasyPDM](https://github.com/pawelcel/EasyPDM), the FreeCAD add-on and the drawing
+[yuriyb80/ePDM](https://github.com/yuriyb80/ePDM), the FreeCAD add-on and the drawing
 sheet generator in [pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon);
 each has its own CLAUDE.md.
 

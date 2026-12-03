@@ -4,7 +4,7 @@
 
 Two `.bas` macros, each fully self-contained (separate file, separate VBA module, no
 dependencies between them beyond a shared spot in the Windows registry for the login
-session) — the Inventor counterparts of `EasyPDMUpload.bas` in [EasyPDM-SolidWorks-Addon](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon) and
+session) — the Inventor counterparts of `EasyPDMUpload.bas` in [solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks) and
 `EasyPDMDownload.bas`:
 
 - **`EasyPDMUpload.bas`** — sends the active Inventor document to EasyPDM. The choice of

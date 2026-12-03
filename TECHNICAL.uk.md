@@ -4,7 +4,7 @@
 
 Цей документ призначений для адміністратора, який встановлює й обслуговує ePDM, і для
 розробників. Опис самого інструмента (для чого він і як ним користуватися під час
-проєктування) — на [wiki](https://github.com/pawelcel/EasyPDM/wiki).
+проєктування) — на [wiki](https://github.com/yuriyb80/ePDM/blob/main/README.uk.md).
 
 > **ePDM, грудень 2026 — що змінено відносно опису нижче** (опис нижче місцями ще згадує
 > польську/німецьку мови, ціну й переклади назви — ці функції вилучено):
@@ -57,7 +57,7 @@
 
 Проєкти й елементи створюються вручну через вебзастосунок (завантаження файлу прямо в
 сховище API) або через аддон FreeCAD ([pawelcel/EasyPDM-FreeCAD-Addon](https://github.com/pawelcel/EasyPDM-FreeCAD-Addon)), SolidWorks
-([pawelcel/EasyPDM-SolidWorks-Addon](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon)) або макрос Autodesk Inventor (`EasyPDM.Inventor/`), які викликають
+([yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks)) або макрос Autodesk Inventor (`EasyPDM.Inventor/`), які викликають
 той самий API.
 Ранній підхід зі скануванням диска (`ePDM.Core`, `ePDM.Indexer`) видалено з
 репозиторію — він був несумісний зі схемою починаючи з міграції `002` і ніколи не
@@ -122,7 +122,7 @@ CachyOS, .NET 10, PostgreSQL 18.
   і він також генерує `EasyPDMSheetFormat.bas` в ePDM-SolidWorks-Addon. Перевірено
   наживо на FreeCAD 1.1.
 - **SolidWorks** — живе у власному репозиторії,
-  [pawelcel/EasyPDM-SolidWorks-Addon](https://github.com/pawelcel/EasyPDM-SolidWorks-Addon) (винесено з `EasyPDM.SolidWorks/` після 0.9.0): VBA-
+  [yuriyb80/ePDM — solidworks/](https://github.com/yuriyb80/ePDM/tree/main/solidworks) (винесено з `EasyPDM.SolidWorks/` після 0.9.0): VBA-
   макроси `EasyPDMUpload.bas`/`EasyPDMDownload.bas`, перевірені наживо на SolidWorks 2024 і
   2026, `EasyPDMSheetFormat.bas` для аркуша креслення та COM-надбудова на .NET Framework з
   вкладкою ePDM, яка запускає скомпільовані макроси й додає власні панель документа,
@@ -141,45 +141,20 @@ CachyOS, .NET 10, PostgreSQL 18.
   **`install-easypdm-linux.sh`/`uninstall-easypdm-linux.sh`** і **`packaging/windows/`**
   (інсталятор `.exe`, Inno Setup) — три шляхи розгортання без ручного складання
   бекенду/фронтенду/бази окремо, див. «Як запустити» нижче.
-- **`.github/workflows/`** — вісім CI-процесів, усі також можна запустити вручну
-  (`workflow_dispatch`) або через `gh workflow run <файл>`:
-  - `build.yml` — на кожен push/PR: збирання бекенду + інтеграційні тести
-    (`EasyPDM.Api.Tests`, проти сервісу `postgres` у CI) і перевірка типів/lint/збирання
-    фронтенду.
-  - `build-windows-installer.yml` — збирає `EasyPDM_Windows_v<версія>.exe` (див. вище) і
-    додатково **справді встановлює його** на Windows-раннері (PostgreSQL через
-    Chocolatey, `/VERYSILENT`), двічі перевіряючи (чисте встановлення + імітоване
-    оновлення), що служба запускається й сервер відповідає, — єдиний спосіб перевірити це
-    без власної фізичної/віртуальної машини з Windows. Також оголошений як повторно
-    використовуваний `workflow_call` (див. `create-release-draft.yml` нижче).
-  - `build-linux-package.yml` — збирає `EasyPDM-Linux-x64_v<версія>.tar.gz` (самодостатній
-    бекенд + зібраний фронтенд + скрипти встановлення/видалення + `db/schema.sql`) і
-    справді встановлює його на чистому Ubuntu-раннері, щоб перевірити запуск служби.
-    Також оголошений як повторно використовуваний `workflow_call`.
-  - `test-linux-installer.yml` — справді запускає `install-easypdm-linux.sh` на чистому
-    Ubuntu (чисте встановлення, «оновлення», `uninstall-easypdm-linux.sh`), чого не
-    дозволяло локальне середовище розробки (без пароля `sudo` у цьому сеансі).
-  - `publish-docker-image.yml` — збирає й публікує образи `api` і `postgres` (останній із
-    вбудованим `db/schema.sql`) у GitHub Container Registry
-    (`ghcr.io/pawelcel/easypdm-api`, `ghcr.io/pawelcel/easypdm-postgres`) з тегом `:edge`
-    (+ SHA коміту) на кожен push, що зачіпає код сервера, — для перевірки останнього
-    стану `main` перед випуском релізу, див. «Docker» нижче.
-  - `publish-docker-release.yml` — ті самі два образи, але лише після push тегу версії
-    (`v*`); це єдиний процес, що оновлює `:latest` (саме його тягне
-    `docker-compose.yml`), плюс відповідний тег `:vX.Y.Z`. Див. «Docker» нижче.
-  - `create-release-draft.yml` — також на push тегу версії (`v*`), незалежно від
-    `publish-docker-release.yml`: спершу перевіряє, що `MyAppVersion` (`EasyPDM.iss`) і
-    `APP_VERSION` (`version.ts`) справді збігаються з тегом (інакше одразу падає), потім
-    викликає `build-windows-installer.yml`/`build-linux-package.yml` як повторно
-    використовувані процеси й створює **чернетку** GitHub Release з обома інсталяторами й
-    макросами Inventor у вкладеннях (інтеграції FreeCAD, SolidWorks і SolidCraft
-    випускаються з власних репозиторіїв) і нотатками до релізу, вирізаними з відповідного
-    розділу `## [X.Y]` у `CHANGELOG.md`. Навмисно ніколи не публікує її автоматично —
-    хтось має переглянути чернетку й натиснути «Publish release».
-  - `reset-demo-db.yml` — щодня о 02:00 UTC (або вручну): очищає базу публічного демо
-    (Neon) і перезапускає демо-застосунок (deploy hook Render), щоб він знову створив
-    обліковий запис `admin`/`admin` і зразковий проєкт, як під час першого запуску.
-    Потребує секретів репозиторію `RESET_PSQL_URL` і `RENDER_DEPLOY_HOOK_URL`.
+- **`.github/workflows/`** — два процеси GitHub Actions (github.com/yuriyb80/ePDM/actions):
+  - `ci.yml` — на кожен push у `main` і на pull request: збирає сервер і запускає всі
+    інтеграційні тести на PostgreSQL 18 (схема `pdm_test`), перевіряє типи, lint і збирання
+    веб-інтерфейсу, збирає надбудову SolidWorks і перевіряє, що макроси `.bas` — ASCII з
+    рядками CRLF.
+  - `release.yml` — на push тегу версії `vX.Y.Z`: перевіряє, що в `CHANGELOG.md` є розділ
+    `## [X.Y.Z]`, збирає образи `ghcr.io/yuriyb80/epdm-api` і `ghcr.io/yuriyb80/epdm-postgres`
+    (linux/amd64 і linux/arm64, теги `:X.Y.Z` і `:latest`, версія вшивається в образ як
+    `EPDM_VERSION`), пакет надбудови `ePDM_SolidWorks_Addin_vX.Y.Z.zip` (із `.swp`, якщо вони
+    закомічені в `solidworks/`) і публікує GitHub Release з нотатками з `CHANGELOG.md` та файлами
+    `docker-compose.yml`, `docker-compose.nas.yml`, `.env.example`. Встановлені сервери бачать
+    реліз на сторінці «Налаштування → Оновлення».
+  Інсталятори для Windows і Linux, публічне демо й FreeCAD/SolidCraft-інтеграції оригінального
+  EasyPDM у ePDM не випускаються.
 
 ### Модель даних — елементи та структура
 
@@ -1192,12 +1167,10 @@ docker compose up -d --build
 ОБ'ЄДНУЄ значення-списки, як-от `ports`, між файлами замість заміни, тож override з іншим
 портом однаково намагався б зайняти обидва порти одночасно й падав би на вже зайнятому).
 
-> **ePDM-uk:** для української збірки використовуйте саме локальне збирання
-> (`docker compose up -d --build` або `install-easypdm-docker.sh` з цієї папки). Готові
-> образи `ghcr.io/pawelcel/easypdm-*` з розділу нижче — це оригінальний EasyPDM без
-> української мови.
+> **ePDM:** готові образи — `ghcr.io/yuriyb80/epdm-api` і `ghcr.io/yuriyb80/epdm-postgres`
+> (див. нижче). Локальне збирання (`docker compose up -d --build`) потрібне лише для змін у коді.
 
-**Оновлення**: `git pull && docker compose up -d --build` — новий образ `api` отримує новий
+**Оновлення** з джерел: `git pull && docker compose up -d --build` — новий образ `api` отримує новий
 код, контейнер створюється знову, а міграції застосовуються автоматично під час запуску, як
 описано вище, — більше нічого вручну робити не потрібно. Крок `docker-entrypoint-initdb.d`
 зі `schema.sql` виконується лише під час ПЕРШОГО, зовсім порожнього запуску тому `pgdata`
@@ -1205,50 +1178,36 @@ docker compose up -d --build
 
 #### Розгортання БЕЗ клонування репозиторію (лише образ)
 
-Два процеси публікують готові образи в GitHub Container Registry —
-`ghcr.io/pawelcel/easypdm-api` і `ghcr.io/pawelcel/easypdm-postgres` (другий — звичайний
+Процес `release.yml` на кожен тег версії публікує в GitHub Container Registry
+`ghcr.io/yuriyb80/epdm-api` і `ghcr.io/yuriyb80/epdm-postgres` (другий — звичайний
 `postgres:18` із вбудованим `db/schema.sql`; без нього нова база лишилася б порожньою, бо
-`MigrationRunner.cs` навмисно не створює базову схему сам):
+`MigrationRunner.cs` навмисно не створює базову схему сам) з тегами `:X.Y.Z` і `:latest`.
+`docker-compose.yml` тягне `:latest`, тобто завжди свідомо випущену версію, а не довільний
+коміт у `main`. Щоб випустити реліз, допишіть розділ `## [X.Y.Z]` у `CHANGELOG.md` і:
+```bash
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
 
-- `publish-docker-image.yml` — на кожен push у `main`, що зачіпає код сервера, ставить
-  обом образам тег `:edge` (+ SHA коміту). Це для перевірки останнього стану `main` перед
-  випуском релізу (`docker pull ghcr.io/pawelcel/easypdm-api:edge`) — `:latest` він ніколи
-  не чіпає. Щоб справді запустити образи `:edge` з `docker-compose.yml` (який інакше тягне
-  `:latest`), додайте зверху `docker-compose.edge.yml`:
-  `docker compose -f docker-compose.yml -f docker-compose.edge.yml pull && docker
-  compose -f docker-compose.yml -f docker-compose.edge.yml up -d`.
-- `publish-docker-release.yml` — лише після push тегу версії (`v0.1.2`, що відповідає
-  `EasyPDM.Web/src/version.ts` і `MyAppVersion` у `packaging/windows/EasyPDM.iss`), ставить
-  обом образам теги `:latest` І `:v0.1.2`. Це ЄДИНИЙ процес, що пересуває `:latest`, — тож
-  `docker-compose.yml` (який тягне `:latest`) завжди отримує свідомо випущену версію, а не
-  довільний коміт у `main`. Щоб випустити реліз:
-  ```bash
-  git tag v0.1.2
-  git push origin v0.1.2
-  ```
-
-Отже, саме розгортання НЕ потребує клонування всього репозиторію (з усіма CAD-макросами,
-інсталяторами й тестами, які серверу зовсім не потрібні). Досить двох файлів:
+Саме розгортання НЕ потребує клонування репозиторію. Досить двох файлів з останнього релізу
+(https://github.com/yuriyb80/ePDM/releases/latest; `.env.example` там називається
+`default.env.example`):
 
 ```bash
-mkdir easypdm-deploy && cd easypdm-deploy
-curl -O https://raw.githubusercontent.com/pawelcel/EasyPDM/main/docker-compose.yml
-curl -O https://raw.githubusercontent.com/pawelcel/EasyPDM/main/.env.example
-cp .env.example .env      # задайте справжній PDM_DB_PASSWORD
+mkdir epdm && cd epdm
+curl -LO https://github.com/yuriyb80/ePDM/releases/latest/download/docker-compose.yml
+curl -L -o .env https://github.com/yuriyb80/ePDM/releases/latest/download/default.env.example
+# у .env задайте PDM_DB_PASSWORD і EPDM_UPDATE_TOKEN
 docker compose pull
 docker compose up -d
 ```
 
 > Репозиторій і обидва образи публічні, тож ні `curl`, ні `docker compose pull` не
-> потребують входу. (Щойно опублікований пакет GHCR спочатку приватний незалежно від
-> видимості репозиторію; обидва колись перемкнули на публічні в **Packages** репозиторію →
-> пакет → **Package settings** → **Change visibility**. Новий пакет потребуватиме того
-> самого.)
+> потребують входу.
 
-**Оновлення** в цьому варіанті: `docker compose pull && docker compose up -d` — без
-`git pull` (тягнути нічого, репозиторію тут немає), просто завантажується те, на що зараз
-вказує `:latest`, тобто найновіший реліз із тегом, а не обов'язково найновіший коміт у
-`main`.
+**Оновлення** в цьому варіанті: кнопка «Оновити» на сторінці **Налаштування → Оновлення**
+(резервна копія + Watchtower з `docker-compose.yml`) або вручну `docker compose pull &&
+docker compose up -d`.
 
 ### Linux — нативне встановлення як служби systemd (без Docker)
 
