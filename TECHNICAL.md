@@ -89,7 +89,7 @@ PostgreSQL 18.
     `EPDM_VERSION`) and the add-in package `ePDM_SolidWorks_Addin_vX.Y.Z.zip` (with the `.swp`
     files when they are committed in `solidworks/`), then publishes a GitHub Release with the
     notes from `CHANGELOG.md` and `docker-compose.yml`, `docker-compose.nas.yml`, `.env.example`.
-    Installed servers see it on Settings → Updates.
+    Installed servers are updated over SSH (`docker compose pull && docker compose up -d`).
   The Windows and Linux installers and the public demo of the original EasyPDM are not
   released by ePDM.
 
@@ -1035,7 +1035,7 @@ Deploying does NOT need a clone of the repository — two files from the latest 
 mkdir epdm && cd epdm
 curl -LO https://github.com/yuriyb80/ePDM/releases/latest/download/docker-compose.yml
 curl -L -o .env https://github.com/yuriyb80/ePDM/releases/latest/download/default.env.example
-# set PDM_DB_PASSWORD and EPDM_UPDATE_TOKEN in .env
+# set PDM_DB_PASSWORD in .env
 docker compose pull
 docker compose up -d
 ```
@@ -1043,8 +1043,9 @@ docker compose up -d
 > The repository and both images are public, so neither `curl` nor `docker compose pull`
 > needs a login.
 
-**Update** this way: the "Update" button on **Settings → Updates** (backup + the Watchtower
-service from `docker-compose.yml`), or by hand `docker compose pull && docker compose up -d`.
+**Update** this way (since v1.0.1 over SSH only): a backup (Settings → File storage), then
+`docker compose pull && docker compose up -d`. The running version is shown in the web header
+and by `GET /api/system/version`.
 
 ### Linux — native installation as a systemd service (no Docker)
 

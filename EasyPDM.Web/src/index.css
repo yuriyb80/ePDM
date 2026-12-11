@@ -49,81 +49,100 @@
 }
 
 /*
- * Jasny motyw (domyślny, brak klasy ".dark" na <html>) — ten sam układ ról co ciemny
- * poniżej (tło/tekst/karta/akcent...), z tym samym niebieskim akcentem dla spójności marki.
+ * v1.0.1 — кольорова гама за фірмовим шаблоном Phantom Defense ("template PD.png"):
+ * глибокий зелений фон (#0b3322 → #16523d) і золоті акценти (#f2b84b). Темна тема — основна
+ * (так виглядає шаблон), світла — та сама пара кольорів на світлому тлі.
  */
 :root {
-    --background: #ffffff;
-    --foreground: #0f1115;
+    --background: #f3f6f2;
+    --foreground: #0d2a1e;
     --card: #ffffff;
-    --card-foreground: #0f1115;
+    --card-foreground: #0d2a1e;
     --popover: #ffffff;
-    --popover-foreground: #0f1115;
-    --primary: #3a6fe0;
-    --primary-foreground: #ffffff;
-    --secondary: #eaf0ff;
-    --secondary-foreground: #2c4a80;
-    --muted: #f1f2f4;
-    --muted-foreground: #6b7078;
-    --accent: #eef1f5;
-    --accent-foreground: #0f1115;
-    --destructive: #dc3d43;
-    --border: #e2e4e8;
-    --input: #e2e4e8;
-    --ring: #3a6fe0;
-    --chart-1: #3a6fe0;
-    --chart-2: #6b7078;
-    --chart-3: #2c4a80;
-    --chart-4: #a8c0f0;
-    --chart-5: #dc3d43;
+    --popover-foreground: #0d2a1e;
+    --primary: #14513a;
+    --primary-foreground: #fdf6e3;
+    --secondary: #e6efe9;
+    --secondary-foreground: #14513a;
+    --muted: #edf2ee;
+    --muted-foreground: #5d7166;
+    --accent: #e3ece6;
+    --accent-foreground: #0d2a1e;
+    --destructive: #c8373e;
+    --border: #d5e0d8;
+    --input: #d5e0d8;
+    --ring: #c9962e;
+    --chart-1: #14513a;
+    --chart-2: #c9962e;
+    --chart-3: #5d7166;
+    --chart-4: #9bc2ab;
+    --chart-5: #c8373e;
     --radius: 0.5rem;
-    --sidebar: #f7f8fa;
-    --sidebar-foreground: #0f1115;
-    --sidebar-primary: #3a6fe0;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #eef1f5;
-    --sidebar-accent-foreground: #0f1115;
-    --sidebar-border: #e2e4e8;
-    --sidebar-ring: #3a6fe0;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #0d2a1e;
+    --sidebar-primary: #14513a;
+    --sidebar-primary-foreground: #fdf6e3;
+    --sidebar-accent: #e3ece6;
+    --sidebar-accent-foreground: #0d2a1e;
+    --sidebar-border: #d5e0d8;
+    --sidebar-ring: #c9962e;
+    /* Тло сторінки (клас .epdm-backdrop) і колір логотипа. */
+    --backdrop: linear-gradient(180deg, #f6f8f4 0%, #e7efe9 100%);
+    --logo: #14513a;
 }
 
 /*
- * Ciemny motyw (klasa ".dark" na <html>, ustawiana przez ThemeProvider) — dotychczasowy
- * jedyny wygląd aplikacji, przeniesiony 1:1 z poprzedniej palety wwwroot/style.css.
+ * Темна тема (клас ".dark" на <html>, ставить ThemeProvider; типова) — як у шаблоні.
  */
 
 .dark {
-    --background: #0f1115;
-    --foreground: #e6e8eb;
-    --card: #171a21;
-    --card-foreground: #e6e8eb;
-    --popover: #171a21;
-    --popover-foreground: #e6e8eb;
-    --primary: #4f8cff;
-    --primary-foreground: #ffffff;
-    --secondary: #253048;
-    --secondary-foreground: #4f8cff;
-    --muted: #171a21;
-    --muted-foreground: #8b909c;
-    --accent: #1e222b;
-    --accent-foreground: #e6e8eb;
-    --destructive: #ff5f6d;
-    --border: #2a2e38;
-    --input: #2a2e38;
-    --ring: #4f8cff;
-    --chart-1: #4f8cff;
-    --chart-2: #8b909c;
-    --chart-3: #2c4a80;
-    --chart-4: #253048;
-    --chart-5: #ff5f6d;
-    --sidebar: #171a21;
-    --sidebar-foreground: #e6e8eb;
-    --sidebar-primary: #4f8cff;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #1e222b;
-    --sidebar-accent-foreground: #e6e8eb;
-    --sidebar-border: #2a2e38;
-    --sidebar-ring: #4f8cff;
+    --background: #0e3828;
+    --foreground: #eef3ee;
+    --card: #11402e;
+    --card-foreground: #eef3ee;
+    --popover: #11402e;
+    --popover-foreground: #eef3ee;
+    --primary: #f2b84b;
+    --primary-foreground: #0b3322;
+    --secondary: #1c5640;
+    --secondary-foreground: #f2c46a;
+    --muted: #123f2e;
+    --muted-foreground: #a4bdaf;
+    --accent: #19513b;
+    --accent-foreground: #f7f2e2;
+    --destructive: #ff6b6b;
+    --border: #2a5f48;
+    --input: #2f6650;
+    --ring: #f2b84b;
+    --chart-1: #f2b84b;
+    --chart-2: #a4bdaf;
+    --chart-3: #8a7a3a;
+    --chart-4: #1c5640;
+    --chart-5: #ff6b6b;
+    --sidebar: #0c3324;
+    --sidebar-foreground: #eef3ee;
+    --sidebar-primary: #f2b84b;
+    --sidebar-primary-foreground: #0b3322;
+    --sidebar-accent: #19513b;
+    --sidebar-accent-foreground: #f7f2e2;
+    --sidebar-border: #2a5f48;
+    --sidebar-ring: #f2b84b;
+    --backdrop: linear-gradient(180deg, #0b3322 0%, #11432f 55%, #16523d 100%);
+    --logo: #f2b84b;
+}
+
+/* Тло робочої області — градієнт шаблону замість суцільного кольору. */
+.epdm-backdrop {
+    background: var(--backdrop);
+}
+
+/* Логотип Phantom Defense: прозорий PNG як маска, колір — з теми (--logo). */
+.epdm-logo {
+    display: inline-block;
+    flex-shrink: 0;
+    background-color: var(--logo);
+    -webkit-mask: url("/pd-logo.png") no-repeat left center / contain;
+    mask: url("/pd-logo.png") no-repeat left center / contain;
 }
 
 @layer base {
@@ -132,6 +151,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    background-image: var(--backdrop);
+    background-attachment: fixed;
     }
   html {
     @apply font-sans;

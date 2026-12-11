@@ -213,7 +213,7 @@ app.MapClientVerificationEndpoints(connectionString, storage, uploadPolicy);
 app.MapProjectAttachmentEndpoints(connectionString, storage, uploadPolicy);
 app.MapConfigEndpoints(storage);
 app.MapSettingsEndpoints(connectionString, storage, appSettingsPath);
-app.MapUpdateEndpoints(connectionString, storage, backupRoot);
+app.MapSystemEndpoints();
 app.MapUploadRuleEndpoints(connectionString, uploadPolicy);
 app.MapLogEndpoints(logRoot);
 app.MapNotificationEndpoints(connectionString);

@@ -459,23 +459,6 @@ export interface ItemCategory {
   description: string
 }
 
-// ePDM: Налаштування -> Оновлення (GET /api/system/update).
-export interface UpdateStatus {
-  current: string
-  repository: string
-  latest: string | null
-  updateAvailable: boolean
-  releaseName: string | null
-  releaseNotes: string | null
-  releaseUrl: string | null
-  publishedAt: string | null
-  addinUrl: string | null
-  canApply: boolean
-  applyState: "backup" | "updating" | "unchanged" | "failed" | null
-  applyError: string | null
-  checkError: string | null
-}
-
 export interface Material {
   id: number
   name: string

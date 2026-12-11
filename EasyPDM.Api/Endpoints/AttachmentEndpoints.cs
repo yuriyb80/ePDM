@@ -156,13 +156,17 @@ static class AttachmentEndpoints
             // file and the drawing are stored under EXACTLY the name they were sent with -- the
             // part / assembly code, unique in the database (CadNameConflictAsync): assemblies and
             // drawings refer to them by that name, so the server never changes it.
+            // ePDM v1.0.1: PDF and 3D exports (STEP / IGES / STL) get "<record>_<label>_<date>.<ext>"
+            // (RevisionPhases.ExportFileName); the model image keeps "<record>.<label>.png".
             var storedName = file.FileName;
             if (info.Value.ItemType is "part" or "assembly")
             {
                 if (role is "pdf" or "step" or "image")
                 {
                     var currentLabel = await RevisionPhases.LabelAsync(conn, itemId, info.Value.RevisionNumber);
-                    if (!string.IsNullOrEmpty(currentLabel))
+                    if (role is "pdf" or "step")
+                        storedName = RevisionPhases.ExportFileName(file.FileName, currentLabel ?? "", RevisionPhases.ExportDateToday());
+                    else if (!string.IsNullOrEmpty(currentLabel))
                         storedName = RevisionPhases.WithRevisionLabel(file.FileName, currentLabel);
                 }
             }

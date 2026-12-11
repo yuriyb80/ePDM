@@ -85,6 +85,49 @@ static class RevisionPhases
     public static string WithoutRevisionLabelInName(string fileName) =>
         WithoutRevisionLabel(Path.GetFileNameWithoutExtension(fileName)) + Path.GetExtension(fileName);
 
+    // ePDM v1.0.1: generated exports -- PDF and 3D (STEP / IGES / STL, role "pdf" / "step") --
+    // are named "<record>_<revision>_<dd-MM-yyyy>.<ext>": brackets and dots of the record name
+    // become "_", then the revision label and the date of the upload follow.
+    //   "4(Ningo_гайка).G1.step" -> "4_Ningo_гайка_G1_11-12-2026.step"
+    // An older label or date already in the sent name (".G1", ".A", "_G1_10-12-2026") is dropped
+    // first, so the server alone decides them. The model image keeps WithRevisionLabel.
+    private static readonly System.Text.RegularExpressions.Regex ExportSuffix =
+        new(@"_(?:[RYG][0-9]{1,4}|[A-Z]{1,3})_[0-9]{2}-[0-9]{2}-[0-9]{4}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex ExportSeparators =
+        new(@"[().]+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex RepeatedUnderscores =
+        new(@"_{2,}", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    public static string ExportFileName(string fileName, string label, DateOnly date)
+    {
+        var stem = WithoutRevisionLabel(Path.GetFileNameWithoutExtension(fileName));
+        stem = ExportSuffix.Replace(stem, "");
+        stem = ExportSeparators.Replace(stem, "_");
+        stem = RepeatedUnderscores.Replace(stem, "_").Trim('_', ' ');
+        if (stem.Length == 0)
+            stem = "file";
+        var labelPart = string.IsNullOrEmpty(label) ? "" : $"_{label}";
+        return $"{stem}{labelPart}_{date.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture)}{Path.GetExtension(fileName)}";
+    }
+
+    // Date written into export names: the calendar day in Ukraine (the server and its container
+    // usually run in UTC, which would give yesterday's date after midnight Kyiv time). Falls back
+    // to the server's own time zone when the zone database has no Kyiv entry.
+    public static DateOnly ExportDateToday()
+    {
+        foreach (var id in new[] { "Europe/Kyiv", "Europe/Kiev", "FLE Standard Time" })
+        {
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(id);
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone));
+            }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
+        }
+        return DateOnly.FromDateTime(DateTime.Now);
+    }
+
     private static string WithoutRevisionLabel(string stem)
     {
         var m = RevisionToken.Match(stem);

@@ -35,8 +35,10 @@ function LoginView({ onLoggedIn }: { onLoggedIn: () => void | Promise<void> }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-sm">
+    <div className="epdm-backdrop relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden px-4">
+      <ShieldOutlines />
+      <span className="epdm-logo relative h-12 w-[220px]" role="img" aria-label="Phantom Defense" />
+      <Card className="relative w-full max-w-sm">
         <CardHeader>
           <CardTitle>{t("login.title")}</CardTitle>
           <CardDescription>{t("login.description")}</CardDescription>
@@ -69,6 +71,30 @@ function LoginView({ onLoggedIn }: { onLoggedIn: () => void | Promise<void> }) {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+// v1.0.1: тонкі золоті контури щита на тлі, як у фірмовому шаблоні Phantom Defense.
+function ShieldOutlines() {
+  const shield = (inset: number) => {
+    const l = 80 + inset
+    const r = 1520 - inset
+    const top = 40 + inset * 0.55
+    const mid = 640 + inset * 0.2
+    const bottom = 900 - inset * 0.6
+    return `M ${l} ${top} Q 800 ${top - 60} ${r} ${top} C ${r - 40} ${mid - 200} ${r - 90} ${mid - 20} ${r - 220} ${mid + 40} L 800 ${bottom} L ${l + 220} ${mid + 40} C ${l + 90} ${mid - 20} ${l + 40} ${mid - 200} ${l} ${top} Z`
+  }
+  return (
+    <svg
+      className="pointer-events-none absolute inset-0 h-full w-full text-primary opacity-40"
+      viewBox="0 0 1600 1000"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      {[0, 180, 340].map((inset) => (
+        <path key={inset} d={shield(inset)} fill="none" stroke="currentColor" strokeWidth="1.5" />
+      ))}
+    </svg>
   )
 }
 

@@ -134,8 +134,8 @@ CachyOS, .NET 10, PostgreSQL 18.
     (linux/amd64 і linux/arm64, теги `:X.Y.Z` і `:latest`, версія вшивається в образ як
     `EPDM_VERSION`), пакет надбудови `ePDM_SolidWorks_Addin_vX.Y.Z.zip` (із `.swp`, якщо вони
     закомічені в `solidworks/`) і публікує GitHub Release з нотатками з `CHANGELOG.md` та файлами
-    `docker-compose.yml`, `docker-compose.nas.yml`, `.env.example`. Встановлені сервери бачать
-    реліз на сторінці «Налаштування → Оновлення».
+    `docker-compose.yml`, `docker-compose.nas.yml`, `.env.example`. Сервери оновлюються через
+    SSH (`docker compose pull && docker compose up -d`).
   Інсталятори для Windows і Linux та публічне демо оригінального EasyPDM у ePDM не
   випускаються.
 
@@ -1119,7 +1119,7 @@ git push origin vX.Y.Z
 mkdir epdm && cd epdm
 curl -LO https://github.com/yuriyb80/ePDM/releases/latest/download/docker-compose.yml
 curl -L -o .env https://github.com/yuriyb80/ePDM/releases/latest/download/default.env.example
-# у .env задайте PDM_DB_PASSWORD і EPDM_UPDATE_TOKEN
+# у .env задайте PDM_DB_PASSWORD
 docker compose pull
 docker compose up -d
 ```
@@ -1127,9 +1127,9 @@ docker compose up -d
 > Репозиторій і обидва образи публічні, тож ні `curl`, ні `docker compose pull` не
 > потребують входу.
 
-**Оновлення** в цьому варіанті: кнопка «Оновити» на сторінці **Налаштування → Оновлення**
-(резервна копія + Watchtower з `docker-compose.yml`) або вручну `docker compose pull &&
-docker compose up -d`.
+**Оновлення** в цьому варіанті (з v1.0.1 — лише через SSH): резервна копія (Налаштування →
+Сховище файлів), потім `docker compose pull && docker compose up -d`. Версію запущеного сервера
+показує шапка веб-інтерфейсу і `GET /api/system/version`.
 
 ### Linux — нативне встановлення як служби systemd (без Docker)
 

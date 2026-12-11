@@ -203,10 +203,17 @@ public class RevisionPhaseTests
         // An older macro still names the PDF with a letter; the server stores the current label.
         var pdf = await UploadAsync(client, item, "7(Кронштейн).A.pdf", null, role: "pdf");
         pdf.EnsureSuccessStatusCode();
-        Assert.Equal("7(Кронштейн).Y1.pdf", (await pdf.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fileName").GetString());
+        // v1.0.1: "<record>_<label>_<dd-MM-yyyy>.<ext>" -- brackets and dots become "_".
+        // The date is the server's (Kyiv) calendar day, so only its shape is checked.
+        const string date = @"_[0-9]{2}-[0-9]{2}-20[0-9]{2}";
+        Assert.Matches($@"^7_Кронштейн_Y1{date}\.pdf$", (await pdf.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fileName").GetString());
 
         var step = await UploadAsync(client, item, "7(Кронштейн).step", null, role: "step");
-        Assert.Equal("7(Кронштейн).Y1.step", (await step.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fileName").GetString());
+        Assert.Matches($@"^7_Кронштейн_Y1{date}\.step$", (await step.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fileName").GetString());
+
+        // IGES / STL exports go in the 3D slot under the same naming.
+        var stl = await UploadAsync(client, item, "7(Кронштейн).Y1.stl", null, role: "step");
+        Assert.Matches($@"^7_Кронштейн_Y1{date}\.stl$", (await stl.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fileName").GetString());
 
         // CAD files keep the name they were sent with -- assemblies refer to them by it.
         var cad = await UploadAsync(client, item, "7(Кронштейн).A.SLDPRT", null);
@@ -236,7 +243,10 @@ public class RevisionPhaseTests
             .GroupBy(a => a.GetProperty("role").GetString())
             .ToDictionary(g => g.Key ?? "", g => g.Select(a => a.GetProperty("fileName").GetString()).OrderBy(n => n).ToList());
         Assert.Equal(new List<string?> { "8(Плита).SLDPRT" }, byRole["cad"]);
-        Assert.Equal(new List<string?> { "8(Плита).G1.pdf", "8(Плита).R1.pdf" }, byRole["pdf"]);
+        var pdfs = byRole["pdf"];
+        Assert.Equal(2, pdfs.Count);
+        Assert.Matches(@"^8_Плита_G1_[0-9]{2}-[0-9]{2}-20[0-9]{2}\.pdf$", pdfs[0]);
+        Assert.Matches(@"^8_Плита_R1_[0-9]{2}-[0-9]{2}-20[0-9]{2}\.pdf$", pdfs[1]);
     }
 
     [Fact]

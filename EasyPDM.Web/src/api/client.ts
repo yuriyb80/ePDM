@@ -23,7 +23,6 @@ import type {
   Manufacturer,
   ManufacturerDetail,
   ItemCategory,
-  UpdateStatus,
   Material,
   PartNumberReservation,
   PartNumberType,
@@ -594,14 +593,6 @@ export const api = {
   getMaterials: () => fetch(`${BASE}/materials`).then((r) => handleResponse<Material[]>(r)),
   getServerVersion: () =>
     fetch(`${BASE}/system/version`, { cache: "no-store" }).then((r) => handleResponse<{ version: string }>(r)),
-  getUpdateStatus: (refresh = false) =>
-    fetch(`${BASE}/system/update${refresh ? "?refresh=true" : ""}`, { cache: "no-store" }).then((r) =>
-      handleResponse<UpdateStatus>(r)
-    ),
-  applyUpdate: (backup: boolean) =>
-    fetch(`${BASE}/system/update`, json({ backup })).then((r) =>
-      handleResponse<{ backupFile: string | null; from: string }>(r)
-    ),
   getItemCategories: () => fetch(`${BASE}/item-categories`).then((r) => handleResponse<ItemCategory[]>(r)),
 
   addMaterial: (body: MaterialWriteBody) =>

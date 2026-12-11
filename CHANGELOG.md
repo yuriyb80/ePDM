@@ -4,6 +4,18 @@ All notable changes to ePDM are documented in this file.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-11
+
+### Changed
+- **Look.** The web interface uses the Phantom Defense colours from the company template: a deep green background gradient (`#0b3322` → `#16523d`) with gold accents (`#f2b84b`) in the dark theme (default), and the same green and gold on a light background in the light theme. The login page shows the template's gold shield outlines.
+- **Logo.** The Phantom Defense logo (`EasyPDM.Web/public/pd-logo.png`) stands next to "ePDM" in the header and above the login form; its colour follows the theme.
+- **Names of generated PDF and 3D files.** PDF and 3D exports (STEP, IGES, STL — attachment roles `pdf` / `step` of parts and assemblies) are stored as `<record>_<revision>_<dd-MM-yyyy>.<ext>`: brackets and dots of the record name become `_`, the revision label and the upload date (Kyiv time) follow, e.g. `4(Ningo_гайка).G1.step` → `4_Ningo_гайка_G1_11-12-2026.step`. Done by the server (`RevisionPhases.ExportFileName`), so the SolidWorks and Inventor macros need no change. CAD files, drawings and the model image keep their names. Existing attachments are not renamed. `.igs`, `.iges` and `.stl` were added to the CAD extension hint in upload rules.
+- **Settings → Author:** "Автор ідеї" → "Автор" ("Originator" → "Author"), "Paweł Celmer" → "YuriyB".
+
+### Removed
+- **Settings → Support** (`?view=settings&section=support`).
+- **Settings → Updates and updating from the web interface.** Servers are updated over SSH only: `docker compose pull && docker compose up -d`. Removed `GET|POST /api/system/update`, the `Update:*` settings and the Watchtower service from `docker-compose.yml` (`EPDM_UPDATE_TOKEN` / `EPDM_UPDATE_REPOSITORY` in `.env` are no longer used). `GET /api/system/version` stays. Old links to `section=support` / `section=updates` open "Author". On an existing Docker installation run `docker compose up -d --remove-orphans` once to remove the old watchtower container.
+
 ## [1.0.0] - 2026-12-02
 
 First ePDM release (based on EasyPDM 0.9.8, github.com/pawelcel/EasyPDM, MIT).

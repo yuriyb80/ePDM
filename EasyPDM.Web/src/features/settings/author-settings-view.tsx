@@ -19,7 +19,7 @@ function AuthorSettingsView() {
 
         <div>
           <SectionLabel>{t("author.originatorLabel")}</SectionLabel>
-          <div className="text-sm">Paweł Celmer</div>
+          <div className="text-sm">YuriyB</div>
         </div>
 
         <div>

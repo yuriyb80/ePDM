@@ -8,11 +8,10 @@
 #     ghcr.io/yuriyb80/epdm-postgres:latest  — PostgreSQL 18 зі схемою для першого запуску
 # Перший вхід: admin / admin.
 #
-# Оновлення з веб-інтерфейсу (Налаштування → Оновлення): сервіс "watchtower" нижче. Він не
-# оновлює нічого сам за розкладом — лише на запит сервера ePDM (HTTP API з токеном
-# EPDM_UPDATE_TOKEN) і лише контейнер "api" (мітка watchtower.enable). Перед оновленням сервер
-# робить резервну копію бази й файлів у /data/backups. Postgres навмисно не оновлюється
-# автоматично.
+# Оновлення (з v1.0.1) — лише вручну через SSH, у каталозі з цим файлом:
+#     docker compose pull && docker compose up -d
+# Міграції бази застосовуються при старті сервера. Перед оновленням варто зробити резервну
+# копію (Налаштування → Сховище файлів → Резервна копія).
 #
 # Збирання з джерел (клон репозиторію): docker compose up -d --build
 services:
@@ -46,32 +45,11 @@ services:
         condition: service_healthy
     environment:
       ConnectionString: Host=postgres;Port=5432;Database=pdm;Username=pdm_user;Password=${PDM_DB_PASSWORD:?Задайте PDM_DB_PASSWORD у файлі .env}
-      # Сторінка «Оновлення»: звідки брати релізи і як попросити Watchtower оновити контейнер.
-      Update__Repository: ${EPDM_UPDATE_REPOSITORY:-yuriyb80/ePDM}
-      Update__WatchtowerUrl: http://watchtower:8080
-      Update__WatchtowerToken: ${EPDM_UPDATE_TOKEN:-epdm-update}
-      Update__Image: ghcr.io/yuriyb80/epdm-api
-    labels:
-      com.centurylinklabs.watchtower.enable: "true"
     ports:
       - "${PDM_HOST_PORT:-5000}:8080"
     volumes:
       # Сховище файлів, резервні копії, журнали.
       - pdm-data:/data
-
-  watchtower:
-    # Підтримуваний форк containrrr/watchtower (оригінал заархівовано в грудні 2025).
-    image: nickfedor/watchtower:latest
-    restart: unless-stopped
-    # --http-api-update: оновлення лише на запит (без періодичної перевірки);
-    # --label-enable: лише контейнери з міткою watchtower.enable=true (тут — api);
-    # --cleanup: прибирати старий образ після оновлення.
-    command: --http-api-update --label-enable --cleanup
-    environment:
-      WATCHTOWER_HTTP_API_TOKEN: ${EPDM_UPDATE_TOKEN:-epdm-update}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    # Порт не публікується: до Watchtower звертається лише api всередині мережі Compose.
 
 volumes:
   pgdata:

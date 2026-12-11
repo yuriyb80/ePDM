@@ -17,7 +17,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
   { id: "naming", labelKey: "settings.naming", adminOnly: true },
   { id: "tags", labelKey: "settings.tags", adminOnly: true },
   { id: "company", labelKey: "settings.company", adminOnly: true },
-  { id: "updates", labelKey: "settings.updates", adminOnly: true },
   { id: "notifications", labelKey: "settings.notifications" },
   { id: "appearance", labelKey: "settings.appearance" },
   { id: "language", labelKey: "settings.language" },
@@ -66,18 +65,6 @@ function SettingsSidebar({
         </button>
       ))}
 
-      {/* Odstęp mniej więcej wysokości jednej pozycji, żeby "Wesprzyj" wizualnie odróżniało
-          się od zwykłych sekcji ustawień powyżej. */}
-      <button
-        type="button"
-        onClick={() => onSelect("support")}
-        className={cn(
-          "mt-7 truncate rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground",
-          activeId === "support" && "bg-accent text-foreground"
-        )}
-      >
-        {t("settings.support")}
-      </button>
     </div>
   )
 }

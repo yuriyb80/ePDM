@@ -37,8 +37,6 @@ import { NamingSettingsView } from "@/features/settings/naming-settings-view"
 import { NotificationSettingsView } from "@/features/settings/notification-settings-view"
 import { NotificationBell } from "@/features/notifications/notification-bell"
 import { StorageSettingsView } from "@/features/settings/storage-settings-view"
-import { SupportSettingsView } from "@/features/settings/support-settings-view"
-import { UpdateSettingsView } from "@/features/settings/update-settings-view"
 import { TagsSettingsView } from "@/features/settings/tags-settings-view"
 import { TagFilterSelect } from "@/features/tags/tag-filter-select"
 import { useTags } from "@/features/tags/use-tags"
@@ -68,8 +66,15 @@ function readUrlState() {
     view: itemId ? ("database" as View) : VIEWS.includes(view as View) ? (view as View) : "welcome",
     itemId,
     projectId: params.get("projectId") ?? "",
-    settingsSection: params.get("section") ?? "users",
+    settingsSection: settingsSectionFromUrl(params.get("section")),
   }
+}
+
+// v1.0.1: розділи "Підтримка" і "Оновлення" прибрано (оновлення сервера — лише через SSH);
+// старі посилання ?view=settings&section=support|updates відкривають "Автор".
+function settingsSectionFromUrl(section: string | null) {
+  if (section === "support" || section === "updates") return "author"
+  return section ?? "users"
 }
 
 function App() {
@@ -147,12 +152,12 @@ function App() {
         settingsSection === "logs" ||
         settingsSection === "naming" ||
         settingsSection === "tags" ||
-        settingsSection === "company" ||
-        settingsSection === "updates")
+        settingsSection === "company")
     ) {
       setSettingsSection("appearance")
     }
   }, [user, isAdmin, settingsSection])
+
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -183,7 +188,7 @@ function App() {
   if (!user) return <LoginView onLoggedIn={refetchAuth} />
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="epdm-backdrop flex h-screen overflow-hidden text-foreground">
       <AppSidebar activeId={view} onSelect={(id) => setView(id as View)} />
 
       {view === "settings" && (
@@ -196,17 +201,22 @@ function App() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="border-b bg-background px-8 py-5">
+        <header className="border-b bg-background/40 px-8 py-5 backdrop-blur-sm">
           <div className="mb-3.5 flex items-center justify-between">
-            <div className="flex items-baseline gap-1.5">
+            <div className="flex items-center gap-3">
+              {/* v1.0.1: логотип Phantom Defense поруч із назвою (public/pd-logo.png як маска —
+                  колір береться з теми: золотий у темній, зелений у світлій). */}
               <button
                 type="button"
                 onClick={() => setView("welcome")}
-                className="text-xl font-semibold tracking-tight hover:text-primary"
+                className="flex items-center gap-3 hover:opacity-90"
+                aria-label="ePDM"
               >
-                easyPDM
+                <span className="epdm-logo h-8 w-[146px]" role="img" aria-label="Phantom Defense" />
+                <span className="h-6 w-px bg-border" aria-hidden="true" />
+                <span className="text-xl font-semibold tracking-tight text-primary">ePDM</span>
               </button>
-              <span className="text-[12.5px] text-muted-foreground/60">v{APP_VERSION}</span>
+              <span className="self-end pb-0.5 text-[12.5px] text-muted-foreground/60">v{APP_VERSION}</span>
             </div>
             <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
               <span>
@@ -377,10 +387,6 @@ function App() {
             (isAdmin ? <NamingSettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
 
           {view === "settings" &&
-            settingsSection === "updates" &&
-            (isAdmin ? <UpdateSettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
-
-          {view === "settings" &&
             settingsSection === "company" &&
             (isAdmin ? <CompanySettingsView /> : <Hint>{t("settings.noPermission")}</Hint>)}
 
@@ -408,7 +414,6 @@ function App() {
 
           {view === "settings" && settingsSection === "author" && <AuthorSettingsView />}
 
-          {view === "settings" && settingsSection === "support" && <SupportSettingsView />}
 
           {view === "settings" && settingsSection === "myProjects" && (
             <MyProjectsView displayName={user.displayName} projects={projects} />
